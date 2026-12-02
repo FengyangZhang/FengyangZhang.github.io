@@ -333,9 +333,14 @@ export function step(state, level, dt) {
       continue;
     }
     if (enemy.dist >= level.pathLen) {
+      const before = state.candles;
       state.candles = Math.max(0, state.candles - def.steal);
+      for (let i = state.candles; i < before; i++) {
+        const x = level.cake.x - 14 + i * (28 / level.cakeHp);
+        pushFx(state, { kind: 'puff', x, y: level.cake.y - 8, life: 0.5 });
+      }
       state.shake = 0.5;
-      state.banner = { text: '蜡烛被拿走了！', life: 1.15 };
+      state.banner = { text: '蜡烛灭了一根！', life: 1.15 };
       state.events.push({ type: 'alarm' });
       if (state.candles <= 0) state.phase = 'lost';
       continue;

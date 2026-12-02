@@ -4,7 +4,7 @@ export const TILE = 20;
 export const COLS = 18;
 export const ROWS = 32;
 
-/** Orthogonal corners. Starts under the window and ends on the cake. */
+/** Orthogonal corners. Starts under the window and stops in front of the cake. */
 export const WAYPOINTS = [
   { x: 9, y: 7 },
   { x: 9, y: 11 },
@@ -16,8 +16,7 @@ export const WAYPOINTS = [
   { x: 5, y: 20 },
   { x: 12, y: 20 },
   { x: 12, y: 22 },
-  { x: 6, y: 22 },
-  { x: 6, y: 25 },
+  { x: 7, y: 22 },
 ];
 
 /** Bends where one tower can see two lanes. */

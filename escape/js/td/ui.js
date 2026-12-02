@@ -9,12 +9,12 @@ function esc(text) {
   ));
 }
 
-function candles(progress) {
-  const n = progress.candles.length;
+function candles(lit, total) {
+  const n = Math.max(0, Math.min(total, lit));
   let icons = '';
-  for (let i = 0; i < CANDLE_TOTAL; i++) icons += '<i class="pixel-candle' + (i < n ? ' lit' : '') + '"></i>';
-  return '<div class="candle-row" aria-label="生日蜡烛 ' + n + '/' + CANDLE_TOTAL + '">' + icons +
-    '<span>' + n + '/' + CANDLE_TOTAL + '</span></div>';
+  for (let i = 0; i < total; i++) icons += '<i class="pixel-candle' + (i < n ? ' lit' : '') + '"></i>';
+  return '<div class="candle-row" aria-label="蜡烛 ' + n + '/' + total + '">' + icons +
+    '<span>' + n + '/' + total + '</span></div>';
 }
 
 function portrait(who) {
@@ -64,10 +64,10 @@ function hud(model) {
   return (
     '<header class="hud">' +
       '<div class="room"><b>两岁</b><span>守蛋糕</span></div>' +
-      candles(model.progress) +
+      candles(state.candles, model.level.cakeHp) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
-    '<div class="status">币 ' + state.coins + ' · 蛋糕 ' + state.candles + ' · 第' + waveNo + '/' + model.level.waves.length + '波</div>'
+    '<div class="status">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</div>'
   );
 }
 
@@ -154,7 +154,7 @@ function title(model) {
         '<p class="eyebrow">五支生日蜡烛</p>' +
         '<h1>守住蜡烛</h1>' +
         '<p>坏玩具要来偷蛋糕。你来守。</p>' +
-        candles(model.progress) +
+        candles(model.progress.candles.length, CANDLE_TOTAL) +
         '<button class="btn" data-act="play">' + (have ? '再守两岁' : '从两岁开始') + '</button>' +
         '<button class="btn ghost" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
         '<ul>' + rows + '</ul>' +

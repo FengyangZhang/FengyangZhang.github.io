@@ -2,7 +2,7 @@
 
 import { pointAlong } from './layout.js';
 
-const FOAM = ['#e85d4c', '#f09a12', '#f2d230', '#6fbe73', '#5b8def', '#b07be0'];
+const FOAM = ['#f3e6d2', '#ead8bc', '#e3d0b0', '#f7ebda', '#e8d4b8', '#ddd0b4'];
 
 const sheets = {};
 
@@ -46,15 +46,17 @@ function roundRect(ctx, x, y, w, h, r) {
 function drawFoam(ctx, cell, tile, color, links) {
   const x = cell.x * tile;
   const y = cell.y * tile;
+  ctx.fillStyle = 'rgba(90, 58, 32, 0.28)';
+  ctx.fillRect(x + 1, y + 2, tile, tile);
   ctx.fillStyle = color;
   ctx.fillRect(x, y, tile, tile);
-  ctx.fillStyle = 'rgba(255,255,255,0.32)';
-  ctx.fillRect(x + 2, y + 2, tile - 4, 3);
-  ctx.fillStyle = 'rgba(40,24,16,0.55)';
-  if (!links.n) ctx.fillRect(x, y, tile, 2);
-  if (!links.s) ctx.fillRect(x, y + tile - 2, tile, 2);
-  if (!links.w) ctx.fillRect(x, y, 2, tile);
-  if (!links.e) ctx.fillRect(x + tile - 2, y, 2, tile);
+  ctx.fillStyle = 'rgba(255,248,236,0.45)';
+  ctx.fillRect(x + 2, y + 2, tile - 4, 2);
+  ctx.fillStyle = 'rgba(90, 58, 32, 0.45)';
+  if (!links.n) ctx.fillRect(x, y, tile, 1);
+  if (!links.s) ctx.fillRect(x, y + tile - 1, tile, 1);
+  if (!links.w) ctx.fillRect(x, y, 1, tile);
+  if (!links.e) ctx.fillRect(x + tile - 1, y, 1, tile);
 }
 
 function drawStar(ctx, cx, cy, r, color) {
@@ -109,7 +111,7 @@ function drawHero(ctx, state, level, showRange) {
   if (!ready(sheet)) return;
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
-  const dh = tile * 1.2;
+  const dh = tile * 1.5;
   const dw = dh * (24 / 50);
   ctx.drawImage(sheet, col * 24, row * 50, 24, 50, Math.round(hero.x - dw / 2), Math.round(hero.y - dh + 2), dw, dh);
 }
@@ -172,8 +174,8 @@ export function drawWorld(ctx, view, level, state, selectedId) {
         ctx.setLineDash([]);
       }
     }
-    const stand = help.kind === 'dino' ? level.tile * 1.6 : level.tile * 1.45;
-    blit(ctx, sheets[tower.helperId], slot.x, slot.y + 8, stand);
+    const stand = level.tile * 1.3;
+    blit(ctx, sheets[tower.helperId], slot.x, slot.y + level.tile * 0.45, stand);
     if (tower.rank) drawStar(ctx, slot.x + 8, slot.y - 16, 3, '#ffe08a');
   }
 
@@ -242,6 +244,7 @@ export function drawWorld(ctx, view, level, state, selectedId) {
     }
   }
 
+  drawCakeCandles(ctx, level, state);
   const boss = state.enemies.find((enemy) => enemy.boss);
   if (boss) {
     const at = pointAlong(level.points, boss.dist);
@@ -253,19 +256,40 @@ export function drawWorld(ctx, view, level, state, selectedId) {
   }
 }
 
+function drawCakeCandles(ctx, level, state) {
+  const total = level.cakeHp;
+  const lit = Math.max(0, Math.min(total, state.candles));
+  const span = 28;
+  for (let i = 0; i < total; i++) {
+    const x = level.cake.x - span / 2 + (i + 0.5) * (span / total);
+    const y = level.cake.y;
+    ctx.fillStyle = '#f4efe4';
+    ctx.fillRect(x - 1, y, 3, 7);
+    ctx.fillStyle = '#6b4228';
+    ctx.fillRect(x, y - 1, 1, 3);
+    if (i < lit) {
+      ctx.fillStyle = '#e07a20';
+      ctx.fillRect(x - 1, y - 6, 3, 4);
+      ctx.fillStyle = '#fff6c0';
+      ctx.fillRect(x, y - 7, 1, 2);
+    }
+  }
+}
+
 function drawEnemy(ctx, enemy, at, tile) {
   const img = sheets[enemy.type];
-  const height = enemy.boss ? tile * 2 : tile;
-  blit(ctx, img, at.x, at.y + 2, height);
+  const height = enemy.boss ? tile * 2.5 : tile * 1.3;
+  const foot = at.y + tile * 0.42;
+  blit(ctx, img, at.x, foot, height);
   if (enemy.flash > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(at.x - height / 2, at.y - height, height, height);
+    ctx.fillRect(at.x - height / 2, at.y + tile * 0.42 - height, height, height);
   }
   if (!ready(img)) {
     ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#c04030';
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
-  hpBar(ctx, at.x, at.y - height - 2, enemy.hp, enemy.max, enemy.boss ? tile * 1.6 : tile * 0.9);
+  hpBar(ctx, at.x, at.y + tile * 0.42 - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
 }
 
 export function fitMap(viewW, viewH, level, top, bottom) {
