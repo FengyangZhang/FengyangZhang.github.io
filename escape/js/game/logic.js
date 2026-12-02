@@ -106,7 +106,7 @@ export function doorMessage(state, exit) {
     return '东门还是暗的。四支烛的次序没对，它不认你。';
   }
   if (exit.lock === 'grownDoor') {
-    return '这扇门要等第一支生日蜡烛。两岁的下午还没玩完。';
+    return '门还关着，先玩一会儿。';
   }
   if (exit.lock === 'libraryDoor') {
     const tooth = state.inv.includes('key_tooth');
@@ -137,6 +137,48 @@ export function colorsDone(placed) {
 
 export function shapesDone(placed) {
   return SHAPE_IDS.every((id) => placed?.[id] === id);
+}
+
+/** Wrong tries before the right slot starts to glow. */
+export const MISS_HINT_AT = 2;
+/** Empty taps during hide-and-seek before the peeks glow. */
+export const SEEK_HINT_AT = 3;
+
+/**
+ * Decide a color or shape drop. Does not mutate `placed`.
+ * A match returns a new map; a miss returns the same map.
+ */
+export function judgePlace(placed, item, slot) {
+  const current = placed || {};
+  if (!item || !slot) return { ok: false, reason: 'empty', placed: current };
+  if (item !== slot) return { ok: false, reason: 'wrong', placed: current };
+  if (current[slot] === item) return { ok: true, already: true, placed: current };
+  const next = { ...current };
+  for (const key of Object.keys(next)) {
+    if (next[key] === item) delete next[key];
+  }
+  next[slot] = item;
+  return { ok: true, placed: next };
+}
+
+/** After a few misses, glow the slot that matches the toy they tried. */
+export function glowAfterMisses(misses, item) {
+  if (!item || (misses || 0) < MISS_HINT_AT) return null;
+  return item;
+}
+
+export function shouldHintSeek(misses) {
+  return (misses || 0) >= SEEK_HINT_AT;
+}
+
+export function stageProgress(kind, flags, mini) {
+  if (kind === 'seek') return { have: seekCount(flags), total: SEEK_IDS.length };
+  const ids = kind === 'colors' ? COLOR_IDS : SHAPE_IDS;
+  const map = kind === 'colors' ? mini?.colors : mini?.shapes;
+  return {
+    have: ids.filter((id) => map?.[id] === id).length,
+    total: ids.length,
+  };
 }
 
 /** What the cauldron shows when the recipe is wrong. Fair feedback, not the answer. */

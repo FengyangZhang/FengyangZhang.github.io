@@ -1,26 +1,32 @@
-/** Tiny synthesized effects. Muted until the player turns sound on. */
+/** Tiny synthesized effects. On until the player hits mute. */
 
 const SOUND_KEY = 'xingzhu-escape-sound';
 
 export function createAudio() {
-  let enabled = false;
+  let enabled = true;
   try {
-    enabled = localStorage.getItem(SOUND_KEY) === '1';
+    const stored = localStorage.getItem(SOUND_KEY);
+    if (stored === '0') enabled = false;
+    if (stored === '1') enabled = true;
   } catch {
-    enabled = false;
+    enabled = true;
   }
   let ctx = null;
   let pad = null;
   let lastStep = 0;
 
   function context() {
-    if (!ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch {
+      return null;
     }
-    if (ctx.state === 'suspended') ctx.resume();
-    return ctx;
   }
 
   function tone(freq, dur, type, gain) {
@@ -126,6 +132,28 @@ export function createAudio() {
     },
     fail() {
       tone(196, 0.18, 'triangle', 0.04);
+    },
+    /** Cheerful little chime for a correct tap. */
+    chime() {
+      tone(523, 0.09, 'sine', 0.06);
+      setTimeout(() => tone(659, 0.09, 'sine', 0.055), 80);
+      setTimeout(() => tone(784, 0.16, 'triangle', 0.05), 160);
+    },
+    /** Soft boop when something slides back. */
+    boop() {
+      tone(247, 0.1, 'sine', 0.05);
+      setTimeout(() => tone(175, 0.14, 'triangle', 0.04), 70);
+    },
+    /** Tiny tick so an empty tap still answers. */
+    pop() {
+      tone(520, 0.045, 'sine', 0.025);
+    },
+    /** Stage-complete arpeggio. */
+    cheer() {
+      tone(523, 0.1, 'sine', 0.06);
+      setTimeout(() => tone(659, 0.1, 'sine', 0.055), 90);
+      setTimeout(() => tone(784, 0.1, 'sine', 0.055), 180);
+      setTimeout(() => tone(1046, 0.22, 'triangle', 0.05), 270);
     },
   };
 }

@@ -565,3 +565,178 @@ select {
   .title-screen { align-items: center; }
   .blurb { display: none; }
 }
+
+.found-tray {
+  position: absolute;
+  top: calc(64px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: #f3e0b8;
+  border: 3px solid #4a2c18;
+  pointer-events: none;
+}
+.found-slot {
+  width: 32px;
+  height: 32px;
+  border: 2px solid #6b4228;
+  background: #e7d3b0;
+  overflow: hidden;
+}
+.found-slot img {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  object-position: top;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.found-slot.empty { opacity: 0.35; }
+.found-slot.just { animation: toy-pop 420ms ease; }
+.found-count { min-width: 32px; color: #3a2a1a; font-size: 14px; }
+.found-count.bump, .pips i.bump { animation: count-bump 420ms ease; }
+@keyframes count-bump {
+  0% { transform: scale(1.45); }
+  100% { transform: none; }
+}
+
+.pips {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 10px;
+}
+.pips i {
+  width: 14px;
+  height: 14px;
+  background: #e7d3b0;
+  border: 2px solid #6b4228;
+}
+.pips i.on { background: #f5c20e; }
+.pips b { margin-left: 4px; color: #3a2a1a; }
+
+.pix-basket, .hole-btn { position: relative; }
+.pix-basket.bad, .hole-btn.bad { animation: bad-flash 480ms ease; }
+.pix-basket.bad::after, .hole-btn.bad::after {
+  content: '×';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #d6453c;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 0 #fff6e4;
+}
+.pix-basket.glow, .hole-btn.glow {
+  animation: glow-pulse 700ms ease infinite;
+  outline: 4px solid #ffe08a;
+}
+.pix-basket.nudge, .hole-btn.nudge { animation: shake-back 280ms ease; }
+.chunk.shake { animation: shake-back 480ms ease; }
+@keyframes shake-back {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(3px); }
+  100% { transform: none; }
+}
+@keyframes bad-flash {
+  0%, 40% { background: #ffb0a8; }
+  100% { background: #f3e0b8; }
+}
+@keyframes glow-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.3); }
+}
+.spark { position: absolute; inset: 0; pointer-events: none; }
+.spark::before, .spark::after {
+  content: '★';
+  position: absolute;
+  color: #ffe14a;
+  font-size: 26px;
+  text-shadow: 2px 0 0 #6b4228, -2px 0 0 #6b4228, 0 2px 0 #6b4228;
+  animation: spark-out 680ms ease forwards;
+}
+.spark::before { left: 2px; top: -2px; }
+.spark::after { right: 2px; bottom: 2px; animation-delay: 50ms; }
+@keyframes spark-out {
+  from { transform: scale(0.3); opacity: 1; }
+  to { transform: scale(1.5) translateY(-12px); opacity: 0; }
+}
+
+.toy-bubble {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(96px + var(--safe-b));
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  background: #f3e0b8;
+  color: #3a2a1a;
+  border: 4px solid #6b4228;
+  box-shadow: 0 0 0 4px #e7c48a;
+  pointer-events: none;
+}
+.toy-bubble img {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #e7d3b0;
+}
+.toy-bubble .who { font-family: var(--serif); font-size: 16px; }
+.toy-bubble p { margin: 2px 0 0; }
+
+.celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(255, 244, 220, 0.2);
+}
+.big-star {
+  font-size: 112px;
+  line-height: 1;
+  color: #f5c20e;
+  text-shadow: 4px 0 0 #6b4228, -4px 0 0 #6b4228, 0 4px 0 #6b4228, 0 -4px 0 #6b4228;
+  animation: toy-pop 600ms ease;
+}
+.celebrate p {
+  margin: 8px 0 0;
+  padding: 8px 16px;
+  background: #f3e0b8;
+  color: #3a2a1a;
+  border: 4px solid #6b4228;
+  font-size: 28px;
+}
+.confetti {
+  position: absolute;
+  top: -16px;
+  width: 8px;
+  height: 12px;
+  animation: confetti-fall 1.5s linear infinite;
+}
+.confetti.c0 { background: #f5c20e; }
+.confetti.c1 { background: #d6453c; }
+.confetti.c2 { background: #3d6ea8; }
+.confetti.c3 { background: #3d8a55; }
+.confetti.c4 { background: #e07a20; }
+.confetti.c5 { background: #fff6d0; }
+@keyframes confetti-fall {
+  to { transform: translateY(100vh) rotate(200deg); }
+}

@@ -23,10 +23,12 @@ import {
   checkPotion,
   doorMessage,
   colorsDone,
+  glowAfterMisses,
   isExitOpen,
+  judgePlace,
   seekDone,
-  SEEK_IDS,
   shapesDone,
+  shouldHintSeek,
   matchRecipe,
   potionReaction,
   previewCipher,
@@ -129,7 +131,7 @@ export function createActions(state, hooks) {
     const sy = Math.floor(state.player.y);
     const path = findPath(grid, sx, sy, tx, ty);
     if (!path) {
-      toast('那边走不过去');
+      toast('这边走不了。');
       return false;
     }
     state.player.path = path.slice(1).map((tile) => ({ x: tile.x + 0.5, y: tile.y + 0.5 }));
@@ -172,30 +174,130 @@ export function createActions(state, hooks) {
     refresh();
   }
 
+  function burstAt(x, y) {
+    if (!state.bursts) state.bursts = [];
+    state.bursts.push({ x, y, life: 0.7, max: 0.7, spin: Math.random() * 6, color: '#fff6d0' });
+    state.bursts.push({ x, y: y - 0.2, life: 0.7, max: 0.7, spin: 0.5, color: '#ffd27a' });
+  }
+
+  function showBubble(who, text) {
+    state.bubble = { who, text, until: performance.now() + 2200 };
+  }
+
+  function markFx() {
+    state.fxUntil = performance.now() + 760;
+  }
+
+  function celebrate(title, next) {
+    state.celebrate = { title, until: performance.now() + 1700, next };
+    hooks.audio.cheer();
+  }
+
+  function toyForSeek(seek) {
+    return ROOMS[state.roomId].props.find((item) => item.show === 'seek_' + seek);
+  }
+
+  function noteEmptyTap(wx, wy) {
+    if (state.roomId !== 'nursery') return;
+    state.puff = { x: wx, y: wy, life: 0.42, max: 0.42 };
+    hooks.audio.pop();
+    if (!seekDone(state.flags) && !state.flags.candle_2) {
+      state.mini.seekMisses = (state.mini.seekMisses || 0) + 1;
+      if (shouldHintSeek(state.mini.seekMisses)) state.hintPeek = true;
+    }
+  }
+
   function seekToy(prop) {
     const key = 'seek_' + prop.seek;
     if (state.flags[key]) {
-      toast('这里已经找过啦。');
+      showBubble(prop.name, '在这儿啦。');
+      hooks.audio.pop();
+      refresh();
       return;
     }
     state.flags[key] = true;
-    hooks.audio.tick();
-    if (seekDone(state.flags)) startDialogue('toysReady', { x: prop.x + 0.5, y: prop.y + 0.5 });
-    else startDialogue('found_' + prop.seek, { x: prop.x + 0.5, y: prop.y + 0.5 });
+    const toy = toyForSeek(prop.seek);
+    state.trayPop = prop.seek;
+    state.hop = { id: toy?.id || prop.id, until: performance.now() + 700 };
+    burstAt(toy?.peekX ?? prop.x + 0.4, toy?.peekY ?? prop.y);
+    markFx();
+    hooks.audio.chime();
+    const line = DIALOGUES['found_' + prop.seek]?.[0];
+    if (seekDone(state.flags)) celebrate('都找到啦！', 'toysReady');
+    else if (line) showBubble(line.who, line.text);
+    refresh();
   }
 
   function openColors() {
     if (!seekDone(state.flags)) {
-      toast('先把躲起来的五个玩具找齐。毯子、箱子、窗帘、小床、书架。');
+      hooks.audio.boop();
+      toast('朋友还没齐。');
       return;
     }
     state.sheet = { type: 'colors' };
     refresh();
   }
 
+  function placeMini(kind, ds) {
+    const item = ds.item || state.mini[kind === 'colors' ? 'colorPick' : 'shapePick'];
+    const placed = kind === 'colors' ? state.mini.colors : state.mini.shapes;
+    const judged = judgePlace(placed, item, ds.id);
+    if (!judged.ok) {
+      if (judged.reason === 'empty') {
+        state.mini.nudge = ds.id;
+        markFx();
+        hooks.audio.pop();
+        refresh();
+        return;
+      }
+      state.mini.misses = (state.mini.misses || 0) + 1;
+      state.mini.bad = { slot: ds.id, item };
+      state.mini.shake = item;
+      state.mini.glow = glowAfterMisses(state.mini.misses, item);
+      state.mini.pop = '';
+      markFx();
+      hooks.audio.boop();
+      refresh();
+      return;
+    }
+    if (judged.already) {
+      hooks.audio.pop();
+      return;
+    }
+    if (kind === 'colors') {
+      state.mini.colors = judged.placed;
+      state.mini.colorPick = null;
+    } else {
+      state.mini.shapes = judged.placed;
+      state.mini.shapePick = null;
+    }
+    state.mini.misses = 0;
+    state.mini.glow = null;
+    state.mini.bad = null;
+    state.mini.pop = ds.id;
+    state.mini.burst = ds.id;
+    markFx();
+    const done = kind === 'colors' ? colorsDone(judged.placed) : shapesDone(judged.placed);
+    if (done) {
+      state.sheet = null;
+      if (kind === 'colors') {
+        state.flags.colors_done = true;
+        celebrate('颜色齐啦！', 'colorsClear');
+      } else {
+        state.flags.shapes_done = true;
+        celebrate('蜡烛亮啦！', 'candle');
+      }
+      refresh();
+      return;
+    }
+    hooks.audio.chime();
+    refresh();
+  }
+
   function openShapes() {
     if (!state.flags.colors_done) {
-      toast('先把彩球放进同样颜色的篮子。');
+      hooks.audio.boop();
+      toast('彩球还没好。');
       return;
     }
     state.sheet = { type: 'shapes' };
@@ -208,13 +310,13 @@ export function createActions(state, hooks) {
     state.flags.colors_done = true;
     if (!state.candles.includes('candle_2')) state.candles.push('candle_2');
     state.sparkle = 5;
-    state.sparkleAt = { x: 8.5, y: 6.2 };
-    hooks.audio.success();
+    state.sparkleAt = { x: 7, y: 14 };
+    hooks.audio.chime();
     journal({
       id: 'candle-2',
       tag: '生日',
       title: '第一支蜡烛',
-      body: '两岁的形状盒打开了。第一支生日蜡烛在里面。',
+      body: '盒子打开啦。第一支生日蜡烛在里面。',
     });
     startDialogue('candleGet');
   }
@@ -375,6 +477,11 @@ export function createActions(state, hooks) {
         }
         break;
       default:
+        if (state.roomId === 'nursery') {
+          state.puff = { x: prop.x + 0.5, y: prop.y + 0.5, life: 0.35, max: 0.35 };
+          hooks.audio.pop();
+          refresh();
+        }
         break;
     }
   }
@@ -409,10 +516,12 @@ export function createActions(state, hooks) {
       const grid = buildWalkGrid(room, state);
       const tile = nearestFloor(grid, wx, wy, 1.15);
       if (!tile) {
-        toast('那边走不过去。');
+        noteEmptyTap(wx, wy);
+        toast('这边走不了。');
         return;
       }
       walkTo(tile.x, tile.y, null);
+      if (!state.player.path.length) noteEmptyTap(wx, wy);
     },
 
     enter(exit) {
@@ -473,7 +582,7 @@ export function createActions(state, hooks) {
 
     toggleSound() {
       const on = hooks.audio.toggle();
-      toast(on ? '声音开了。' : '声音关了。');
+      toast(on ? '听得见啦。' : '安静啦。');
     },
 
     openJournal() {
@@ -772,88 +881,59 @@ export function createActions(state, hooks) {
 
     colorPick(ds) {
       state.mini.colorPick = ds.id;
+      hooks.audio.pop();
       refresh();
     },
 
     colorPlace(ds) {
-      const item = ds.item || state.mini.colorPick;
-      if (!item) return;
-      if (item !== ds.id) {
-        hooks.audio.fail();
-        state.mini.pop = '';
-        refresh();
-        return;
-      }
-      const colors = { ...state.mini.colors };
-      for (const key of Object.keys(colors)) {
-        if (colors[key] === item) delete colors[key];
-      }
-      colors[ds.id] = item;
-      state.mini.colors = colors;
-      state.mini.colorPick = null;
-      state.mini.pop = ds.id;
-      if (colorsDone(state.mini.colors)) {
-        state.flags.colors_done = true;
-        state.sheet = null;
-        hooks.audio.success();
-        startDialogue('colorsClear');
-        return;
-      }
-      hooks.audio.tick();
-      refresh();
+      placeMini('colors', ds);
     },
 
     colorSubmit() {
       if (!colorsDone(state.mini.colors)) {
-        toast('还有篮子颜色对不上。红的跟红的。');
+        hooks.audio.boop();
+        toast('还有球没回家。');
         return;
       }
       state.flags.colors_done = true;
       state.sheet = null;
-      hooks.audio.success();
-      startDialogue('colorsClear');
+      celebrate('颜色齐啦！', 'colorsClear');
+      refresh();
     },
 
     shapePick(ds) {
       state.mini.shapePick = ds.id;
+      hooks.audio.pop();
       refresh();
     },
 
     shapePlace(ds) {
-      const item = ds.item || state.mini.shapePick;
-      if (!item) return;
-      if (item !== ds.id) {
-        hooks.audio.fail();
-        state.mini.pop = '';
-        refresh();
-        return;
-      }
-      const shapes = { ...state.mini.shapes };
-      for (const key of Object.keys(shapes)) {
-        if (shapes[key] === item) delete shapes[key];
-      }
-      shapes[ds.id] = item;
-      state.mini.shapes = shapes;
-      state.mini.shapePick = null;
-      state.mini.pop = ds.id;
-      if (shapesDone(state.mini.shapes)) {
-        state.flags.shapes_done = true;
-        state.sheet = null;
-        awardCandle();
-        return;
-      }
-      hooks.audio.tick();
-      refresh();
+      placeMini('shapes', ds);
     },
 
     shapeSubmit() {
       if (!shapesDone(state.mini.shapes)) {
-        toast('还有积木没进对的洞。看形状，不看名字。');
+        hooks.audio.boop();
+        toast('还有积木在外面。');
         return;
       }
       state.flags.shapes_done = true;
       state.sheet = null;
-      awardCandle();
+      celebrate('蜡烛亮啦！', 'candle');
+      refresh();
+    },
+
+    pieceReturn(ds) {
+      state.mini.shake = ds.item;
+      markFx();
+      hooks.audio.pop();
+      refresh();
+    },
+
+    finishCelebrate(next) {
+      if (next === 'candle') awardCandle();
+      else if (next) startDialogue(next);
+      else refresh();
     },
 
     openLevels() {

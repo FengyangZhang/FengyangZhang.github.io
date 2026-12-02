@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CANDLE_TOTAL, LEVELS, candleCount } from '../js/data/levels.js';
 import { ROOMS } from '../js/data/rooms.js';
-import { ALPHABET, CANDLE_ALIAS, INGREDIENTS, SOLUTIONS } from '../js/data/world.js';
+import { ALPHABET, CANDLE_ALIAS, DIALOGUES, HINTS, INGREDIENTS, SOLUTIONS } from '../js/data/world.js';
 import { findPath } from '../js/engine/path.js';
 import { buildWalkGrid, footprintTiles, standTiles } from '../js/game/grid.js';
 import { LOOKS, PLAYER_LOOK, playerLook, showsFace } from '../js/render/character.js';
@@ -19,9 +19,13 @@ import {
   checkPotion,
   colorsDone,
   decryptWithKey,
+  glowAfterMisses,
+  judgePlace,
   seekCount,
   seekDone,
   shapesDone,
+  shouldHintSeek,
+  stageProgress,
   encryptWithKey,
   potionReaction,
   shiftChar,
@@ -263,6 +267,63 @@ test('five birthdays share one candle counter and only age 2 is built', () => {
   assert.deepEqual(seeks, ['blanket', 'chest', 'crib', 'curtain', 'shelf']);
 });
 
+test('a miss stays a miss and the right slot glows only after a few tries', () => {
+  const placed = { red: 'red' };
+  const wrong = judgePlace(placed, 'blue', 'green');
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.reason, 'wrong');
+  assert.equal(wrong.placed, placed);
+  assert.deepEqual(placed, { red: 'red' });
+  const empty = judgePlace(placed, null, 'blue');
+  assert.equal(empty.reason, 'empty');
+  assert.equal(empty.placed, placed);
+  const right = judgePlace(placed, 'blue', 'blue');
+  assert.equal(right.ok, true);
+  assert.notEqual(right.placed, placed);
+  assert.equal(right.placed.blue, 'blue');
+  assert.equal(right.placed.red, 'red');
+  assert.equal(placed.blue, undefined);
+  const again = judgePlace(right.placed, 'blue', 'blue');
+  assert.equal(again.already, true);
+  assert.equal(again.placed, right.placed);
+  assert.equal(glowAfterMisses(1, 'blue'), null);
+  assert.equal(glowAfterMisses(2, 'blue'), 'blue');
+  assert.equal(glowAfterMisses(3, 'yellow'), 'yellow');
+  assert.equal(shouldHintSeek(2), false);
+  assert.equal(shouldHintSeek(3), true);
+  assert.deepEqual(stageProgress('seek', { seek_blanket: true, seek_shelf: true }, {}), { have: 2, total: 5 });
+  assert.deepEqual(stageProgress('colors', {}, { colors: { red: 'red', blue: 'blue' } }), { have: 2, total: 4 });
+  assert.deepEqual(stageProgress('shapes', {}, { shapes: { star: 'star' } }), { have: 1, total: 4 });
+});
+
+const NURSERY_TALKS = [
+  'nurseryIntro', 'found_blanket', 'found_chest', 'found_curtain', 'found_crib', 'found_shelf',
+  'toysReady', 'colorsClear', 'candleGet', 'momSeek', 'momColors', 'momShapes',
+  'rangerTalk', 'potatoTalk', 'slinkyTalk', 'alienTalk', 'armyTalk',
+  'pigTalk', 'dinoTalk', 'cowgirlTalk', 'cowboyTalk', 'horseTalk',
+];
+
+test('nursery lines stay short and spoken', () => {
+  const banned = ['任务', '谜题', '交互', 'interact', 'puzzle'];
+  for (const id of NURSERY_TALKS) {
+    const lines = DIALOGUES[id];
+    assert.ok(lines?.length, id);
+    for (const line of lines) {
+      assert.ok(line.text.length <= 16, id + ' ' + line.text);
+      assert.ok(/[。！？…]$/.test(line.text), line.text);
+      if (line.who === '小小烛') assert.ok(line.text.length <= 8, line.text);
+      for (const word of banned) assert.equal(line.text.includes(word), false, line.text);
+    }
+  }
+  for (const puzzle of ['seek', 'colors', 'shapes']) {
+    assert.equal(HINTS[puzzle].length, 3);
+    for (const line of HINTS[puzzle]) {
+      assert.ok(line.length <= 20, line);
+      for (const word of banned) assert.equal(line.includes(word), false, line);
+    }
+  }
+});
+
 test('service worker lists every file the page needs', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const needed = [
@@ -282,7 +343,7 @@ test('service worker lists every file the page needs', () => {
     'icons/icon-192.png',
     'icons/icon-512.png',
   ];
-  assert.match(sw, /xingzhu-escape-v14/);
+  assert.match(sw, /xingzhu-escape-v15/);
   for (const file of needed) {
     assert.equal(fs.existsSync(path.join(root, file)), true, file);
     assert.match(sw, new RegExp(file.replace('.', '\\.')));

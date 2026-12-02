@@ -300,7 +300,7 @@ export const ROOMS = {
   nursery: {
     id: 'nursery',
     name: '两岁的房间',
-    subtitle: '玩具醒着的下午',
+    subtitle: '躲猫猫',
     backdrop: 'sprites/nursery-bg.png',
     occluders: [
       { src: 'sprites/nursery-crib.png', px: 0, py: 100, pw: 140, ph: 150 },

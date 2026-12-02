@@ -11,7 +11,7 @@ export function blankState() {
     roomId: 'nursery',
     levelId: 'age2',
     candles: [],
-    mini: { colorPick: null, colors: {}, shapePick: null, shapes: {} },
+    mini: { colorPick: null, colors: {}, shapePick: null, shapes: {}, misses: 0, seekMisses: 0 },
     player: {
       x: 6.5,
       y: 10.5,
@@ -57,7 +57,7 @@ export function serialize(state) {
     roomId: state.roomId,
     levelId: state.levelId || 'age2',
     candles: state.candles || [],
-    mini: state.mini || { colorPick: null, colors: {}, shapePick: null, shapes: {} },
+    mini: state.mini || { colorPick: null, colors: {}, shapePick: null, shapes: {}, misses: 0, seekMisses: 0 },
     player: {
       x: state.player.x,
       y: state.player.y,
@@ -113,6 +113,8 @@ export function createState() {
     colors: data.mini?.colors || {},
     shapePick: null,
     shapes: data.mini?.shapes || {},
+    misses: data.mini?.misses || 0,
+    seekMisses: data.mini?.seekMisses || 0,
   };
   state.player.x = data.player?.x ?? state.player.x;
   state.player.y = data.player?.y ?? state.player.y;
