@@ -7,7 +7,7 @@ import { paintNurseryProp } from '../render/nursery.js';
 import { createScene, projectTile, viewToTile } from '../render/scene.js';
 import { createActions } from './actions.js';
 import { currentObjective } from './logic.js';
-import { step } from './sim.js';
+import { step, tickFeel } from './sim.js';
 import { createState, persist } from './state.js';
 import { createUI } from './ui.js';
 
@@ -106,7 +106,10 @@ function endPieceDrag(event) {
   swallowClick = true;
   const under = document.elementFromPoint(event.clientX, event.clientY);
   const hole = under && under.closest('[data-drop]');
-  if (!hole || hole.dataset.kind !== drag.kind) return;
+  if (!hole || hole.dataset.kind !== drag.kind) {
+    actions.pieceReturn({ item: drag.id });
+    return;
+  }
   const fn = drag.kind === 'colors' ? actions.colorPlace : actions.shapePlace;
   fn.call(actions, { id: hole.dataset.drop, item: drag.id });
 }
@@ -164,6 +167,14 @@ function frame(now) {
     step: () => actions.footstep(),
     enter: (exit) => actions.enter(exit),
     showEnding: () => actions.showEnding(),
+  });
+  tickFeel(state, now, {
+    redraw() {
+      ui.render();
+    },
+    afterCelebrate(next) {
+      actions.finishCelebrate(next);
+    },
   });
   if (state.toast && now > state.toast.until) {
     state.toast = null;

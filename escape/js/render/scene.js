@@ -85,7 +85,7 @@ export function createScene() {
           const py = hidden ? (prop.peekSort ?? prop.peekY ?? prop.y) : prop.y + (prop.h || 1) - 0.15;
           sprites.push({
             y: py,
-            draw: () => drawSpriteProp(ctx, prop, cam, hidden),
+            draw: () => drawSpriteProp(ctx, prop, cam, hidden, hopOffset(state, prop.id), hidden && state.hintPeek),
           });
           continue;
         }
@@ -116,6 +116,8 @@ export function createScene() {
         drawFloatingCandle(ctx, view.w / 2, 150 + bob);
         state.sparkle = Math.max(0, state.sparkle - dt);
       }
+      drawBursts(ctx, cam, state);
+      drawPuff(ctx, cam, state);
       if (state.fade > 0.01) {
         ctx.fillStyle = `rgba(20, 14, 10, ${Math.min(1, state.fade)})`;
         ctx.fillRect(0, 0, view.w, view.h);
@@ -561,7 +563,15 @@ function drawBackdropPiece(ctx, occ, cam) {
   );
 }
 
-function drawSpriteProp(ctx, prop, cam, hidden) {
+function hopOffset(state, id) {
+  if (!state.hop || state.hop.id !== id) return 0;
+  const left = state.hop.until - performance.now();
+  if (left <= 0) return 0;
+  const t = 1 - left / 700;
+  return Math.sin(Math.max(0, Math.min(1, t)) * Math.PI) * -14;
+}
+
+function drawSpriteProp(ctx, prop, cam, hidden, hopY, glow) {
   const img = sheetFor({ sheet: prop.sprite });
   if (!img || !img.complete || !img.naturalWidth) return;
   const x = hidden ? (prop.peekX ?? prop.x) : prop.x;
@@ -570,9 +580,16 @@ function drawSpriteProp(ctx, prop, cam, hidden) {
   const fw = img.naturalWidth;
   const fh = img.naturalHeight;
   ctx.save();
-  ctx.translate(p.x, p.y);
+  ctx.translate(p.x, p.y + (hopY || 0));
   ctx.scale(cam.scale, cam.scale);
   ctx.imageSmoothingEnabled = false;
+  if (glow) {
+    const blink = Math.sin(performance.now() / 140) > 0;
+    if (blink) {
+      ctx.fillStyle = '#ffe08a';
+      ctx.fillRect(Math.round(-fw / 2 - 3), Math.round(-fh + 1), fw + 6, 4);
+    }
+  }
   if (hidden) {
     const ch = Math.max(8, Math.round(fh * 0.42));
     ctx.drawImage(img, 0, 0, fw, ch, Math.round(-fw / 2), Math.round(-fh + 4), fw, ch);
@@ -580,6 +597,30 @@ function drawSpriteProp(ctx, prop, cam, hidden) {
     ctx.drawImage(img, Math.round(-fw / 2), Math.round(-fh + 4), fw, fh);
   }
   ctx.restore();
+}
+
+function drawBursts(ctx, cam, state) {
+  if (!state.bursts) return;
+  for (const burst of state.bursts) {
+    const p = origin(cam, burst.x, burst.y);
+    const t = 1 - burst.life / burst.max;
+    ctx.fillStyle = burst.color;
+    for (let i = 0; i < 8; i++) {
+      const angle = burst.spin + i * (Math.PI / 4);
+      const rad = 6 + t * 26;
+      ctx.fillRect(p.x + Math.cos(angle) * rad - 2, p.y + Math.sin(angle) * rad * 0.65 - 2, 4, 4);
+    }
+  }
+}
+
+function drawPuff(ctx, cam, state) {
+  if (!state.puff || state.puff.life <= 0) return;
+  const p = origin(cam, state.puff.x, state.puff.y);
+  const t = 1 - state.puff.life / (state.puff.max || 0.4);
+  const r = 4 + t * 12;
+  ctx.strokeStyle = 'rgba(90, 60, 40, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(p.x - r, p.y - r, r * 2, r * 2);
 }
 
 function decos(room) {

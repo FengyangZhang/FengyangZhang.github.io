@@ -54,6 +54,42 @@ export function step(state, dt, bus) {
   }
 
   spawnMotes(state, dt);
+  if (state.bursts) {
+    for (const burst of state.bursts) burst.life -= dt;
+    state.bursts = state.bursts.filter((burst) => burst.life > 0);
+  }
+  if (state.puff) {
+    state.puff.life -= dt;
+    if (state.puff.life <= 0) state.puff = null;
+  }
+}
+
+/** Timers for bubbles, wrong-answer flashes, and the stage celebration. */
+export function tickFeel(state, now, bus) {
+  let redraw = false;
+  if (state.bubble && now > state.bubble.until) {
+    state.bubble = null;
+    redraw = true;
+  }
+  if (state.fxUntil && now > state.fxUntil) {
+    if (state.mini) {
+      state.mini.bad = null;
+      state.mini.shake = null;
+      state.mini.burst = null;
+      state.mini.pop = '';
+      state.mini.nudge = null;
+    }
+    state.trayPop = null;
+    state.fxUntil = 0;
+    redraw = true;
+  }
+  if (state.celebrate && now > state.celebrate.until) {
+    const next = state.celebrate.next;
+    state.celebrate = null;
+    bus.afterCelebrate?.(next);
+    return;
+  }
+  if (redraw) bus.redraw?.();
 }
 
 function enteredExit(state, bus) {

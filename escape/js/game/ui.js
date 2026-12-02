@@ -17,7 +17,7 @@ import {
   SUBJECTS,
 } from '../data/world.js';
 import { CANDLE_TOTAL, LEVELS, candleCount } from '../data/levels.js';
-import { cipherCiphertext, currentObjective, seekCount, seekDone } from './logic.js';
+import { cipherCiphertext, currentObjective, seekDone, stageProgress } from './logic.js';
 
 const TAGS = ['线索', '配方', '星盘', '记事', '闲话', '生日'];
 
@@ -33,9 +33,9 @@ function paras(text) {
 
 function soundOn() {
   try {
-    return localStorage.getItem('xingzhu-escape-sound') === '1';
+    return localStorage.getItem('xingzhu-escape-sound') !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -49,11 +49,18 @@ function clock(ms) {
 function objectiveText(state) {
   if (state.roomId === 'nursery') {
     if (!state.flags.candle_2) {
-      if (!seekDone(state.flags)) return '找躲起来的玩具 ' + seekCount(state.flags) + '/5';
-      if (!state.flags.colors_done) return '把彩球放进同样颜色的篮子';
-      return '把积木放进形状盒';
+      if (!seekDone(state.flags)) {
+        const progress = stageProgress('seek', state.flags, state.mini);
+        return '找到 ' + progress.have + '/' + progress.total;
+      }
+      if (!state.flags.colors_done) {
+        const progress = stageProgress('colors', state.flags, state.mini);
+        return '彩球 ' + progress.have + '/' + progress.total;
+      }
+      const progress = stageProgress('shapes', state.flags, state.mini);
+      return '积木 ' + progress.have + '/' + progress.total;
     }
-    return '第一支蜡烛找到了';
+    return '蜡烛亮啦';
   }
   const current = currentObjective(state, OBJECTIVES);
   if (!current) return '西翼的锁开了';
@@ -72,6 +79,9 @@ export function createUI(root, state) {
       hud(state, roomName),
       state.useItem ? '<div class="use-banner"><span>澄星液拿在手里</span><button class="btn btn-ghost" data-act="cancelUse">取消</button></div>' : '',
       state.toast ? '<div class="toast" role="status">' + esc(state.toast.text) + '</div>' : '',
+      foundTray(state),
+      toyBubble(state),
+      celebrateLayer(state),
       state.mode === 'title' ? titleScreen(state) : '',
       sheet(state),
     ].join('');
@@ -82,7 +92,7 @@ export function createUI(root, state) {
 
 function roomTitle(state) {
   const names = {
-    nursery: ['两岁的房间', '玩具醒着的下午'],
+    nursery: ['两岁的房间', '躲猫猫'],
     atrium: ['烛火中庭', '西翼 · 第一扇门'],
     library: ['回响书廊', '西翼 · 第二扇门'],
     cloister: ['药剂回廊', '西翼 · 第三扇门'],
@@ -98,7 +108,7 @@ function hud(state, roomName) {
       '<div class="room-block"><div class="room-name">' + esc(pair[0]) + '</div>' +
       '<div class="room-sub">' + esc(pair[1] || '') + '</div></div>' +
       candleHud(state) +
-      '<button class="icon-btn" data-act="toggleSound" aria-label="声音">' + (soundOn() ? '声音开' : '声音关') + '</button>' +
+      '<button class="icon-btn" data-act="toggleSound" aria-label="' + (soundOn() ? '静音' : '开声音') + '">' + (soundOn() ? '静音' : '开声音') + '</button>' +
       '<button class="icon-btn" data-act="openMenu" aria-label="菜单">菜单</button>' +
     '</header>' +
     '<footer class="hud-bottom">' +
@@ -118,7 +128,7 @@ function titleScreen(state) {
         '<div class="eyebrow">云海上的学院 · 不考咒语</div>' +
         '<h1>星烛学院</h1>' +
         '<p class="subtitle">缄默夜</p>' +
-        '<p class="blurb">五次生日，五支蜡烛。你先当两岁的小小烛。玩具醒着，它们藏起来了。</p>' +
+        '<p class="blurb">五支生日蜡烛。先当两岁的小小烛，玩具躲起来啦。</p>' +
         '<div class="title-actions">' +
           (saved
             ? '<button class="btn btn-primary" data-act="continueGame">继续这个下午</button>' +
@@ -152,12 +162,12 @@ function sheet(state) {
     foot = '<button class="btn btn-primary" data-act="closeSheet">记下了</button>';
   } else if (current.type === 'help') {
     title = '怎么走';
-    body = helpBody();
+    body = helpBody(state);
     foot = '<button class="btn btn-primary" data-act="closeSheet">知道了</button>';
   } else if (current.type === 'menu') {
     title = '菜单';
     body = menuBody(state);
-    foot = '<button class="btn btn-ghost" data-act="closeSheet">回到夜里</button>';
+    foot = '<button class="btn btn-ghost" data-act="closeSheet">' + (state.roomId === 'nursery' ? '回去玩' : '回到夜里') + '</button>';
   } else if (current.type === 'journal') {
     title = '笔记';
     body = journalBody(state);
@@ -237,45 +247,114 @@ function candleHud(state) {
     '<span>' + n + '/' + CANDLE_TOTAL + '</span></div>';
 }
 
+const BALLS = [
+  ['red', '#d6453c'],
+  ['blue', '#3d6ea8'],
+  ['yellow', '#f5c20e'],
+  ['green', '#3d8a55'],
+];
+
+const TRAY_TOYS = [
+  ['blanket', '存存', 'sprites/toy-pig.png'],
+  ['chest', '青青', 'sprites/toy-dino.png'],
+  ['curtain', '小穗', 'sprites/toy-cowgirl.png'],
+  ['crib', '木木', 'sprites/toy-horse.png'],
+  ['shelf', '线仔', 'sprites/toy-cowboy.png'],
+];
+
+function pips(have, total, bump) {
+  let marks = '';
+  for (let i = 0; i < total; i++) {
+    const on = i < have ? ' on' : '';
+    const pop = bump && i === have - 1 ? ' bump' : '';
+    marks += '<i class="' + on + pop + '"></i>';
+  }
+  return '<div class="pips" aria-label="' + have + '/' + total + '">' + marks + '<b>' + have + '/' + total + '</b></div>';
+}
+
+function slotClass(state, id) {
+  const bad = state.mini?.bad?.slot === id ? ' bad' : '';
+  const glow = state.mini?.glow === id ? ' glow' : '';
+  const nudge = state.mini?.nudge === id ? ' nudge' : '';
+  return bad + glow + nudge;
+}
+
+function spark(state, id) {
+  return state.mini?.burst === id ? '<span class="spark" aria-hidden="true"></span>' : '';
+}
+
 function colorBody(state) {
-  const colors = [
-    ['red', '#d6453c'],
-    ['blue', '#3d6ea8'],
-    ['yellow', '#f5c20e'],
-    ['green', '#3d8a55'],
-  ];
   const placed = state.mini?.colors || {};
   const pick = state.mini?.colorPick;
-  const baskets = colors.map(([id, hex]) => {
+  const progress = stageProgress('colors', state.flags, state.mini);
+  const baskets = BALLS.map(([id, hex]) => {
     const got = placed[id];
     const pop = got && state.mini?.pop === id ? ' pop' : '';
-    return '<button class="pix-basket" style="--swatch:' + hex + '" data-act="colorPlace" data-id="' + id + '" data-drop="' + id + '" data-kind="colors" aria-label="' + id + '">' +
+    return '<button class="pix-basket' + slotClass(state, id) + '" style="--swatch:' + hex + '" data-act="colorPlace" data-id="' + id + '" data-drop="' + id + '" data-kind="colors" aria-label="' + id + '">' +
+      spark(state, id) +
       (got ? '<i class="pix-ball' + pop + '" style="--swatch:' + hex + '"></i>' : '') +
       '</button>';
   }).join('');
-  const balls = colors.filter(([id]) => !Object.values(placed).includes(id)).map(([id, hex]) => (
-    '<button class="chunk' + (pick === id ? ' on' : '') + '" style="--swatch:' + hex + '" data-act="colorPick" data-id="' + id + '" data-drag="' + id + '" data-kind="colors" aria-label="' + id + '">' +
+  const balls = BALLS.filter(([id]) => !Object.values(placed).includes(id)).map(([id, hex]) => (
+    '<button class="chunk' + (pick === id ? ' on' : '') + (state.mini?.shake === id ? ' shake' : '') + '" style="--swatch:' + hex + '" data-act="colorPick" data-id="' + id + '" data-drag="' + id + '" data-kind="colors" aria-label="' + id + '">' +
       '<i class="pix-ball" style="--swatch:' + hex + '"></i></button>'
   )).join('');
-  return '<p class="toy-hint">把球放进一样颜色的篮子。</p><div class="play-board"><div class="toy-tray baskets">' + baskets + '</div><div class="toy-tray">' + balls + '</div></div>';
+  return pips(progress.have, progress.total, !!state.mini?.pop) +
+    '<div class="play-board"><div class="toy-tray baskets">' + baskets + '</div><div class="toy-tray">' + balls + '</div></div>';
 }
 
 function shapeBody(state) {
   const shapes = ['circle', 'square', 'triangle', 'star'];
   const placed = state.mini?.shapes || {};
   const pick = state.mini?.shapePick;
+  const progress = stageProgress('shapes', state.flags, state.mini);
   const holes = shapes.map((id) => {
     const got = placed[id];
     const pop = got && state.mini?.pop === id ? ' pop' : '';
-    return '<button class="hole-btn ' + id + '" data-act="shapePlace" data-id="' + id + '" data-drop="' + id + '" data-kind="shapes" aria-label="' + id + '">' +
+    return '<button class="hole-btn ' + id + slotClass(state, id) + '" data-act="shapePlace" data-id="' + id + '" data-drop="' + id + '" data-kind="shapes" aria-label="' + id + '">' +
+      spark(state, id) +
       (got ? '<i class="pix ' + got + pop + '"></i>' : '') +
       '</button>';
   }).join('');
   const blocks = shapes.filter((id) => !Object.values(placed).includes(id)).map((id) => (
-    '<button class="chunk' + (pick === id ? ' on' : '') + '" data-act="shapePick" data-id="' + id + '" data-drag="' + id + '" data-kind="shapes" aria-label="' + id + '">' +
+    '<button class="chunk' + (pick === id ? ' on' : '') + (state.mini?.shake === id ? ' shake' : '') + '" data-act="shapePick" data-id="' + id + '" data-drag="' + id + '" data-kind="shapes" aria-label="' + id + '">' +
       '<i class="pix ' + id + '"></i></button>'
   )).join('');
-  return '<p class="toy-hint">把积木放进一样的洞。</p><div class="play-board"><div class="wood-box">' + holes + '</div><div class="toy-tray">' + blocks + '</div></div>';
+  return pips(progress.have, progress.total, !!state.mini?.pop) +
+    '<div class="play-board"><div class="wood-box">' + holes + '</div><div class="toy-tray">' + blocks + '</div></div>';
+}
+
+function foundTray(state) {
+  if (state.mode !== 'play' || state.roomId !== 'nursery') return '';
+  const progress = stageProgress('seek', state.flags, state.mini);
+  const slots = TRAY_TOYS.map(([id, name, src]) => {
+    const found = !!state.flags['seek_' + id];
+    const just = state.trayPop === id ? ' just' : '';
+    if (!found) return '<span class="found-slot empty" aria-label="' + name + '"></span>';
+    return '<span class="found-slot' + just + '" aria-label="' + name + '"><img src="' + src + '" alt="' + name + '"></span>';
+  }).join('');
+  const bump = state.trayPop ? ' bump' : '';
+  return '<div class="found-tray">' + slots + '<b class="found-count' + bump + '">' + progress.have + '/' + progress.total + '</b></div>';
+}
+
+function toyBubble(state) {
+  if (!state.bubble || state.sheet) return '';
+  const line = state.bubble;
+  const face = portraitFor(line.who);
+  return '<div class="toy-bubble" role="status">' +
+    (face ? '<img src="' + face + '" alt="">' : '') +
+    '<div><div class="who">' + esc(line.who) + '</div><p>' + esc(line.text) + '</p></div></div>';
+}
+
+function celebrateLayer(state) {
+  if (!state.celebrate) return '';
+  let bits = '';
+  for (let i = 0; i < 18; i++) {
+    bits += '<i class="confetti c' + (i % 6) + '" style="left:' + ((i * 53) % 100) + '%;animation-delay:' + ((i % 5) * 0.06) + 's"></i>';
+  }
+  return '<div class="celebrate" role="status">' + bits +
+    '<div class="big-star" aria-hidden="true">★</div>' +
+    '<p>' + esc(state.celebrate.title) + '</p></div>';
 }
 
 function levelBody(state) {
@@ -301,15 +380,31 @@ function dialogue(state) {
         '<p>' + esc(line.text) + '</p>' +
         '</div></div>' +
         '<div class="dialog-actions">' +
-          '<button class="btn btn-primary" data-act="dialogNext">下一句</button>' +
-          '<button class="btn btn-ghost" data-act="dialogSkip">跳过</button>' +
+          '<button class="btn btn-primary" data-act="dialogNext">' + (nurseryTalk(state.dialogue.id) ? '接着' : '下一句') + '</button>' +
+          '<button class="btn btn-ghost" data-act="dialogSkip">' + (nurseryTalk(state.dialogue.id) ? '好啦' : '跳过') + '</button>' +
         '</div>' +
       '</section>' +
     '</div>'
   );
 }
 
-function helpBody() {
+function nurseryTalk(id) {
+  return id === 'nurseryIntro' || id === 'toysReady' || id === 'colorsClear' || id === 'candleGet' ||
+    id === 'momSeek' || id === 'momColors' || id === 'momShapes' ||
+    (typeof id === 'string' && (id.startsWith('found_') || id.endsWith('Talk')));
+}
+
+function helpBody(state) {
+  if (state?.roomId === 'nursery') {
+    return (
+      '<ul class="plain">' +
+        '<li>点地面，她就走过去。</li>' +
+        '<li>看见露出来的小角角，点一下。</li>' +
+        '<li>放对了会亮，放错了会退回来。</li>' +
+        '<li>不想听，就点上面的静音。</li>' +
+      '</ul>'
+    );
+  }
   return (
     '<ul class="plain">' +
       '<li>点地面，小烛会寻路走过去。</li>' +
@@ -325,7 +420,7 @@ function menuBody(state) {
   return (
     '<p class="meta">这一夜走了 ' + clock(state.playMs) + ' · 提示用了 ' + hintsUsed(state) + ' 次</p>' +
     '<div class="menu-list">' +
-      '<button class="btn btn-ghost" data-act="toggleSound">' + (soundOn() ? '关掉声音' : '打开声音') + '</button>' +
+      '<button class="btn btn-ghost" data-act="toggleSound">' + (soundOn() ? '静音' : '开声音') + '</button>' +
       '<button class="btn btn-ghost" data-act="openHelp">怎么走</button>' +
       (state.flags.ending ? '<button class="btn btn-ghost" data-act="showEndingCard">再看一遍结局</button>' : '') +
       '<button class="btn btn-ghost" data-act="openLevels">五次生日</button>' +
@@ -337,7 +432,7 @@ function menuBody(state) {
 function journalBody(state) {
   if (!state.journal.length) {
     return state.roomId === 'nursery'
-      ? '<p>还没有记下什么。先在房间里找一找躲起来的玩具。</p>'
+      ? '<p>还没记下什么。</p>'
       : '<p>还没有记下什么。先去看看挂毯和青铜碑。</p>';
   }
   const chunks = [];
@@ -381,7 +476,10 @@ function hintBody(state, puzzle) {
   const more = seen < list.length
     ? '<button class="btn btn-primary wide" data-act="revealHint" data-puzzle="' + puzzle + '">看第 ' + (seen + 1) + ' 层提示</button>'
     : '<p class="meta">三层都看过了。</p>';
-  return (shown || '<p>还没看提示。谜题本身是公平的，线索都在屋子里。</p>') + more;
+  const lead = shown || (puzzle === 'seek' || puzzle === 'colors' || puzzle === 'shapes'
+    ? '<p>先自己看看。</p>'
+    : '<p>还没看提示。谜题本身是公平的，线索都在屋子里。</p>');
+  return lead + more;
 }
 
 function slateBody(state) {
