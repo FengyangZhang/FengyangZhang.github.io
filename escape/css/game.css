@@ -200,8 +200,8 @@ html, body {
 .sheet.end {
   display: block;
   text-align: center;
-  top: auto;
-  bottom: calc(8px + var(--safe-b));
+  top: calc(52px + var(--safe-t));
+  bottom: auto;
   padding: 8px 12px;
 }
 .sheet.end h2 { font-size: 22px; margin: 4px 0; }

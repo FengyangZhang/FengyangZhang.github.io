@@ -2,7 +2,7 @@
 
 import { pointAlong } from './layout.js';
 
-const FOAM = ['#f3e6d2', '#ead8bc', '#e3d0b0', '#f7ebda', '#e8d4b8', '#ddd0b4'];
+const FOAM = ['#e7c99a', '#dcb888', '#d2ae78', '#edd4a8', '#e0c090', '#c9a56e'];
 
 const sheets = {};
 
@@ -50,7 +50,9 @@ function drawFoam(ctx, cell, tile, color, links) {
   ctx.fillRect(x + 1, y + 2, tile, tile);
   ctx.fillStyle = color;
   ctx.fillRect(x, y, tile, tile);
-  ctx.fillStyle = 'rgba(255,248,236,0.45)';
+  ctx.fillStyle = 'rgba(120, 78, 40, 0.16)';
+  for (let row = 3; row < tile; row += 4) ctx.fillRect(x + 1, y + row, tile - 2, 1);
+  ctx.fillStyle = 'rgba(255, 236, 210, 0.35)';
   ctx.fillRect(x + 2, y + 2, tile - 4, 2);
   ctx.fillStyle = 'rgba(90, 58, 32, 0.45)';
   if (!links.n) ctx.fillRect(x, y, tile, 1);
@@ -111,7 +113,7 @@ function drawHero(ctx, state, level, showRange) {
   if (!ready(sheet)) return;
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
-  const dh = tile * 1.5;
+  const dh = tile * 2.2;
   const dw = dh * (24 / 50);
   ctx.drawImage(sheet, col * 24, row * 50, 24, 50, Math.round(hero.x - dw / 2), Math.round(hero.y - dh + 2), dw, dh);
 }
@@ -174,7 +176,7 @@ export function drawWorld(ctx, view, level, state, selectedId) {
         ctx.setLineDash([]);
       }
     }
-    const stand = level.tile * 1.3;
+    const stand = level.tile * 1.8;
     blit(ctx, sheets[tower.helperId], slot.x, slot.y + level.tile * 0.45, stand);
     if (tower.rank) drawStar(ctx, slot.x + 8, slot.y - 16, 3, '#ffe08a');
   }
@@ -227,10 +229,11 @@ export function drawWorld(ctx, view, level, state, selectedId) {
       ctx.beginPath();
       ctx.arc(fx.x, fx.y, Math.max(6, fx.r * (1 - fx.life / 0.35)), 0, Math.PI * 2);
       ctx.stroke();
-    } else if (fx.kind === 'puff') {
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.fillRect(fx.x - 4, fx.y - 8, 3, 3);
-      ctx.fillRect(fx.x + 3, fx.y - 4, 3, 3);
+    } else if (fx.kind === 'puff' || fx.kind === 'smoke') {
+      const rise = (0.8 - fx.life) * 10;
+      ctx.fillStyle = 'rgba(90, 90, 90, 0.55)';
+      ctx.fillRect(fx.x - 2, fx.y - rise, 4, 3);
+      ctx.fillRect(fx.x + 2, fx.y - rise - 4, 3, 3);
     } else if (fx.kind === 'num' || fx.kind === 'coin') {
       ctx.fillStyle = fx.kind === 'coin' ? '#f5c20e' : '#fff6ea';
       ctx.font = '10px Fusion Pixel, sans-serif';
@@ -259,26 +262,37 @@ export function drawWorld(ctx, view, level, state, selectedId) {
 function drawCakeCandles(ctx, level, state) {
   const total = level.cakeHp;
   const lit = Math.max(0, Math.min(total, state.candles));
-  const span = 28;
+  const cx = level.cake.x;
+  const base = level.cake.y;
+  ctx.fillStyle = '#f4efe6';
+  ctx.beginPath();
+  ctx.ellipse(cx, base + 6, 30, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f0b4c4';
+  ctx.fillRect(cx - 22, base - 10, 44, 16);
+  ctx.fillStyle = '#fff8f2';
+  ctx.fillRect(cx - 22, base - 14, 44, 6);
+  ctx.fillStyle = '#e7a0b4';
+  ctx.fillRect(cx - 22, base - 4, 44, 3);
+  const span = 40;
   for (let i = 0; i < total; i++) {
-    const x = level.cake.x - span / 2 + (i + 0.5) * (span / total);
-    const y = level.cake.y;
-    ctx.fillStyle = '#f4efe4';
-    ctx.fillRect(x - 1, y, 3, 7);
+    const x = cx - span / 2 + (i + 0.5) * (span / total);
+    ctx.fillStyle = i < lit ? '#fff6ea' : '#d9d0c4';
+    ctx.fillRect(x - 2, base - 28, 4, 16);
     ctx.fillStyle = '#6b4228';
-    ctx.fillRect(x, y - 1, 1, 3);
+    ctx.fillRect(x - 1, base - 30, 2, 3);
     if (i < lit) {
       ctx.fillStyle = '#e07a20';
-      ctx.fillRect(x - 1, y - 6, 3, 4);
+      ctx.fillRect(x - 2, base - 36, 5, 6);
       ctx.fillStyle = '#fff6c0';
-      ctx.fillRect(x, y - 7, 1, 2);
+      ctx.fillRect(x - 1, base - 38, 3, 3);
     }
   }
 }
 
 function drawEnemy(ctx, enemy, at, tile) {
   const img = sheets[enemy.type];
-  const height = enemy.boss ? tile * 2.5 : tile * 1.3;
+  const height = enemy.boss ? tile * 3.2 : tile * 1.8;
   const foot = at.y + tile * 0.42;
   blit(ctx, img, at.x, foot, height);
   if (enemy.flash > 0) {

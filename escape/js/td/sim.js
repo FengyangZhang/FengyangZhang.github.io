@@ -336,8 +336,8 @@ export function step(state, level, dt) {
       const before = state.candles;
       state.candles = Math.max(0, state.candles - def.steal);
       for (let i = state.candles; i < before; i++) {
-        const x = level.cake.x - 14 + i * (28 / level.cakeHp);
-        pushFx(state, { kind: 'puff', x, y: level.cake.y - 8, life: 0.5 });
+        const x = level.cake.x - 20 + (i + 0.5) * (40 / level.cakeHp);
+        pushFx(state, { kind: 'smoke', x, y: level.cake.y - 36, life: 0.8 });
       }
       state.shake = 0.5;
       state.banner = { text: '蜡烛灭了一根！', life: 1.15 };
