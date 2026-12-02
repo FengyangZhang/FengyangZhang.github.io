@@ -8,6 +8,7 @@ import {
   SLOTS,
   WAYPOINTS,
   countTurns,
+  isBlocked,
   pointAlong,
   tracePath,
 } from '../js/td/layout.js';
@@ -25,6 +26,7 @@ import {
   moveHero,
   placeTower,
   sellTower,
+  skipBreak,
   startWave,
   step,
   upgradeTower,
@@ -161,7 +163,7 @@ test('coins drop on defeat and the hero picks them up', () => {
   state.hero.y = state.drops[0].y;
   step(state, LEVEL1, 0.05);
   assert.equal(state.drops.length, 0);
-  assert.equal(state.coins, coins + 7);
+  assert.equal(state.coins, coins + LEVEL1.enemies.crab.coins);
 });
 
 test('reaching the cake takes a bite and can eat it up', () => {
@@ -239,37 +241,97 @@ function play(policy) {
   return state;
 }
 
+test('waves introduce one kind at a time and leave a pause', () => {
+  const kinds = LEVEL1.waves.map((wave) => [...new Set(wave.groups.flatMap((group) => (
+    Array.from({ length: group.count }, () => group.type)
+  )))]);
+  assert.deepEqual(kinds[0], ['crab']);
+  assert.deepEqual(kinds[1], ['clown']);
+  assert.deepEqual(kinds[2], ['soldier']);
+  assert.ok(kinds[3].length >= 3);
+  assert.equal(LEVEL1.waves[4].boss, true);
+  assert.ok(kinds[4].includes('bear') && kinds[4].some((type) => type !== 'bear'));
+  const state = fresh();
+  startWave(state, LEVEL1);
+  const times = state.queue.map((item) => item.in);
+  assert.ok(times.every((time, index) => index === 0 || time > times[index - 1]));
+  assert.ok(times[times.length - 1] - times[0] > 4);
+  const cross = LEVEL1.mapH / LEVEL1.hero.speed;
+  assert.ok(cross >= 2 && cross <= 3, String(cross));
+});
+
+test('the toddler walks around furniture and stops cleanly', () => {
+  const state = fresh();
+  moveHero(state, LEVEL1, 36, 470);
+  let guard = 0;
+  while (state.hero.dest && guard < 500) {
+    const cellX = Math.floor(state.hero.x / LEVEL1.tile);
+    const cellY = Math.floor(state.hero.y / LEVEL1.tile);
+    assert.equal(isBlocked(cellX, cellY), false, cellX + ',' + cellY);
+    step(state, LEVEL1, 0.05);
+    guard += 1;
+  }
+  assert.equal(state.hero.dest, null);
+  assert.equal(state.hero.mark, null);
+  assert.ok(Math.hypot(state.hero.x - 36, state.hero.y - 470) < 3);
+  for (const slot of SLOTS) assert.equal(isBlocked(slot.x, slot.y), false, slot.id);
+  for (const cell of LEVEL1.cells) assert.equal(isBlocked(cell.x, cell.y), false);
+});
+
+test('a break counts down and skipping pays bonus coins', () => {
+  const state = fresh();
+  state.phase = 'wave';
+  state.wave = 0;
+  state.queue = [];
+  state.enemies = [];
+  step(state, LEVEL1, 0.05);
+  assert.equal(state.phase, 'build');
+  assert.equal(state.wave, 1);
+  assert.ok(state.countdown > 8);
+  const coins = state.coins;
+  assert.equal(skipBreak(state, LEVEL1), true);
+  assert.equal(state.phase, 'wave');
+  assert.equal(state.countdown, null);
+  assert.equal(state.coins, coins + LEVEL1.skipBonus);
+  assert.ok(state.queue.length > 0);
+  assert.ok(state.queue.every((item) => item.type === 'clown'));
+});
+
 test('standing still loses the cake', () => {
   const state = play(() => {});
   assert.equal(state.phase, 'lost');
+  assert.equal(state.bites, 0);
 });
 
 test('a sensible defense keeps the cake', () => {
   const state = fresh();
-  assert.equal(placeTower(state, LEVEL1, 'f', 'dino'), true);
-  assert.equal(placeTower(state, LEVEL1, 'd', 'slinky'), true);
-  assert.equal(placeTower(state, LEVEL1, 'l', 'cowboy'), true);
+  const camp = pointAlong(LEVEL1.points, LEVEL1.pathLen - 80);
   let guard = 0;
-  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 8000) {
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 20000) {
     if (state.phase === 'build') startWave(state, LEVEL1);
+    for (const [slot, id] of [['f', 'dino'], ['d', 'slinky'], ['l', 'cowboy'], ['h', 'dino']]) {
+      if (!state.towers.some((tower) => tower.slotId === slot)) placeTower(state, LEVEL1, slot, id);
+    }
     let lead = null;
     for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
-    if (lead) {
-      const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 24));
-      moveHero(state, LEVEL1, at.x, at.y + 8);
+    if (lead && lead.dist > LEVEL1.pathLen - 260) {
+      const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 30));
+      moveHero(state, LEVEL1, at.x, at.y + 12);
+    } else {
+      moveHero(state, LEVEL1, camp.x, camp.y + 14);
     }
     step(state, LEVEL1, 0.05);
     guard += 1;
   }
   assert.equal(state.phase, 'won', 'bites left ' + state.bites + ' wave ' + state.wave);
-  assert.ok(state.bites > 0);
+  assert.ok(state.bites >= 2 && state.bites <= 4, 'bites left ' + state.bites);
   assert.ok(state.wonAt > 0);
 });
 
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v21/);
+  assert.match(sw, /xingzhu-escape-v22/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',

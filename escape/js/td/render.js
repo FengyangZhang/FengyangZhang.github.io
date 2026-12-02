@@ -101,11 +101,29 @@ function drawHero(ctx, state, level, showRange) {
   const hero = state.hero;
   const tile = level.tile;
   ctx.save();
+  if (hero.mark) {
+    const pulse = 0.65 + 0.35 * Math.sin(state.time * 8);
+    ctx.strokeStyle = 'rgba(255, 236, 150, ' + (0.55 + 0.35 * pulse) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hero.mark.x, hero.mark.y, 5 + pulse * 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fff6c0';
+    ctx.fillRect(hero.mark.x - 2, hero.mark.y - 2, 4, 4);
+  }
   ctx.strokeStyle = 'rgba(255, 220, 140, 0.85)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.ellipse(hero.x, hero.y + 1, tile * 0.42, tile * 0.18, 0, 0, Math.PI * 2);
   ctx.stroke();
+  if (hero.cool > 0 && level.hero.cooldown > 0) {
+    const ready = 1 - hero.cool / level.hero.cooldown;
+    ctx.strokeStyle = 'rgba(255, 246, 180, 0.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hero.x, hero.y + 2, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, ready));
+    ctx.stroke();
+  }
   if (showRange) {
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(255, 236, 160, 0.9)';

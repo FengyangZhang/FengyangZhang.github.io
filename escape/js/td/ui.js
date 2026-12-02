@@ -46,6 +46,7 @@ export function createUI(root) {
       wave: model.state?.wave,
       selected: model.selected,
       banner: model.state?.banner?.text || '',
+      countdown: model.state?.countdown == null ? null : Math.ceil(model.state.countdown),
       sound: model.sound,
       progress: model.progress.candles.length,
       boss: model.boss ? Math.round(model.boss.hp) : 0,
@@ -110,10 +111,28 @@ function dock(model, state, level) {
     )).join('') + '</div>';
     if (!slot) body = '<p class="hint">点木头台子</p>' + body;
   }
-  const go = state.phase === 'build'
-    ? '<button class="btn go" data-act="wave">开始这一波</button>'
-    : '<button class="btn go" disabled>' + (state.phase === 'wave' ? '守着' : '……') + '</button>';
-  return '<footer class="dock">' + body + go + '</footer>';
+  let go;
+  if (state.phase === 'build' && state.countdown != null) {
+    go = '<button class="btn go" data-act="wave">现在就开始 +' + level.skipBonus + '</button>';
+  } else if (state.phase === 'build') {
+    go = '<button class="btn go" data-act="wave">开始这一波</button>';
+  } else {
+    go = '<button class="btn go" disabled>' + (state.phase === 'wave' ? '守着' : '……') + '</button>';
+  }
+  return '<footer class="dock">' + body + wavePreview(level, state) + go + '</footer>';
+}
+
+function wavePreview(level, state) {
+  if (state.phase !== 'build') return '';
+  const wave = level.waves[state.wave];
+  if (!wave) return '';
+  const icons = [];
+  for (const group of wave.groups) {
+    for (let i = 0; i < group.count && icons.length < 8; i++) icons.push(group.type);
+  }
+  const label = state.countdown == null ? '下一波' : '下一波 ' + Math.ceil(state.countdown) + ' 秒';
+  return '<div class="preview"><b>' + label + '</b>' +
+    icons.map((type) => '<img src="sprites/td/' + type + '.png" alt="">').join('') + '</div>';
 }
 
 function overlay(model, state) {

@@ -20,6 +20,7 @@ import {
   moveHero,
   placeTower,
   sellTower,
+  skipBreak,
   startWave,
   step,
   upgradeTower,
@@ -119,7 +120,8 @@ app.addEventListener('click', (event) => {
     if (state.line < level.intro.length - 1) state.line += 1;
     else dismissIntro(state);
   } else if (act === 'wave') {
-    startWave(state, level);
+    if (state.countdown != null) skipBreak(state, level);
+    else startWave(state, level);
   } else if (act === 'place') {
     if (!selected) state.banner = { text: '先点一个台子', life: 1.1 };
     else placeTower(state, level, selected, el.dataset.id);
