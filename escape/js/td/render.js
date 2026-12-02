@@ -1,6 +1,7 @@
 /** Map, foam path, slots, and actors. The path is not part of the background. */
 
 import { pointAlong } from './layout.js';
+import { cakeStage } from './sim.js';
 
 const FOAM = ['#e7c99a', '#dcb888', '#d2ae78', '#edd4a8', '#e0c090', '#c9a56e'];
 
@@ -23,6 +24,10 @@ export function loadArt() {
     clown: 'sprites/td/clown.png',
     soldier: 'sprites/td/soldier.png',
     bear: 'sprites/td/bear.png',
+    cake0: 'sprites/td/cake-0.png',
+    cake1: 'sprites/td/cake-1.png',
+    cake2: 'sprites/td/cake-2.png',
+    cake3: 'sprites/td/cake-3.png',
   };
   for (const [id, src] of Object.entries(files)) sheets[id] = load(src);
   return sheets;
@@ -196,6 +201,10 @@ export function drawWorld(ctx, view, level, state, selectedId) {
     y: state.hero.y,
     draw: () => drawHero(ctx, state, level, !selectedId || selectedId === 'hero'),
   });
+  actors.push({
+    y: level.cake.y,
+    draw: () => drawCake(ctx, level, state),
+  });
   actors.sort((a, b) => a.y - b.y);
   for (const actor of actors) actor.draw();
 
@@ -234,6 +243,16 @@ export function drawWorld(ctx, view, level, state, selectedId) {
       ctx.fillStyle = 'rgba(90, 90, 90, 0.55)';
       ctx.fillRect(fx.x - 2, fx.y - rise, 4, 3);
       ctx.fillRect(fx.x + 2, fx.y - rise - 4, 3, 3);
+    } else if (fx.kind === 'crumb') {
+      ctx.fillStyle = fx.color || '#e2b15c';
+      ctx.fillRect(Math.round(fx.x), Math.round(fx.y), 2, 2);
+    } else if (fx.kind === 'chomp') {
+      const r = 3 + (0.38 - fx.life) * 10;
+      ctx.strokeStyle = 'rgba(255, 246, 230, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, r, 0.3, Math.PI - 0.3);
+      ctx.stroke();
     } else if (fx.kind === 'num' || fx.kind === 'coin') {
       ctx.fillStyle = fx.kind === 'coin' ? '#f5c20e' : '#fff6ea';
       ctx.font = '10px Fusion Pixel, sans-serif';
@@ -247,7 +266,6 @@ export function drawWorld(ctx, view, level, state, selectedId) {
     }
   }
 
-  drawCakeCandles(ctx, level, state);
   const boss = state.enemies.find((enemy) => enemy.boss);
   if (boss) {
     const at = pointAlong(level.points, boss.dist);
@@ -259,34 +277,78 @@ export function drawWorld(ctx, view, level, state, selectedId) {
   }
 }
 
-function drawCakeCandles(ctx, level, state) {
-  const total = level.cakeHp;
-  const lit = Math.max(0, Math.min(total, state.candles));
-  const cx = level.cake.x;
-  const base = level.cake.y;
-  ctx.fillStyle = '#f4efe6';
+const CANDLE_COLORS = ['#f3a0b4', '#7eb6e8', '#e07a68', '#f2c14e', '#9fd4ea'];
+const CANDLE_LAYOUT = {
+  0: [[-12, -40], [-6, -44], [0, -46], [6, -44], [12, -40]],
+  1: [[-14, -40], [-8, -44], [-2, -45], [4, -42], [9, -38]],
+  2: [[-16, -36], [-10, -40], [-5, -38], [0, -34], [5, -30]],
+  3: [[-6, -32], [-2, -36], [2, -34], [6, -30], [10, -27]],
+  '-1': [[-8, -16], [-4, -20], [0, -18], [4, -14], [8, -12]],
+};
+
+function candlePower(state, index) {
+  const already = state.lit || 0;
+  if (index < already) return 1;
+  if (state.phase === 'won' && index === already) {
+    const t = state.time - (state.wonAt || state.time);
+    if (t < 0.18) return 0;
+    return Math.min(1, (t - 0.18) / 0.5);
+  }
+  return 0;
+}
+
+function drawCake(ctx, level, state) {
+  const stage = cakeStage(state.bites, level.cakeHp);
+  const x = level.cake.x;
+  const foot = level.cake.y;
+  ctx.fillStyle = 'rgba(62, 32, 14, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, base + 6, 30, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 1, foot - 1, 15, 4, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#f0b4c4';
-  ctx.fillRect(cx - 22, base - 10, 44, 16);
-  ctx.fillStyle = '#fff8f2';
-  ctx.fillRect(cx - 22, base - 14, 44, 6);
-  ctx.fillStyle = '#e7a0b4';
-  ctx.fillRect(cx - 22, base - 4, 44, 3);
-  const span = 40;
-  for (let i = 0; i < total; i++) {
-    const x = cx - span / 2 + (i + 0.5) * (span / total);
-    ctx.fillStyle = i < lit ? '#fff6ea' : '#d9d0c4';
-    ctx.fillRect(x - 2, base - 28, 4, 16);
-    ctx.fillStyle = '#6b4228';
-    ctx.fillRect(x - 1, base - 30, 2, 3);
-    if (i < lit) {
-      ctx.fillStyle = '#e07a20';
-      ctx.fillRect(x - 2, base - 36, 5, 6);
-      ctx.fillStyle = '#fff6c0';
-      ctx.fillRect(x - 1, base - 38, 3, 3);
+  const img = stage >= 0 ? sheets['cake' + stage] : null;
+  if (ready(img)) {
+    ctx.drawImage(img, Math.round(x - img.naturalWidth / 2), Math.round(foot - img.naturalHeight));
+  } else if (stage < 0) {
+    ctx.fillStyle = '#f7f4ef';
+    ctx.beginPath();
+    ctx.ellipse(x, foot - 4, 13, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#c8b7a4';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x, foot - 4, 13, 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#e2b15c';
+    for (const [dx, dy] of [[-6, -2], [3, -1], [0, -5], [7, -4], [-2, 0]]) {
+      ctx.fillRect(x + dx, foot - 5 + dy, 2, 1);
     }
+  }
+  const spots = CANDLE_LAYOUT[stage] || CANDLE_LAYOUT[0];
+  for (let i = 0; i < 5; i++) {
+    const [dx, dy] = spots[i];
+    drawCandle(ctx, x + dx, foot + dy, CANDLE_COLORS[i], candlePower(state, i), state.time, i);
+  }
+}
+
+function drawCandle(ctx, x, y, color, power, time, index) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y - 10, 2, 10);
+  ctx.fillStyle = '#fff6ee';
+  ctx.fillRect(x, y - 10, 1, 10);
+  ctx.fillStyle = '#5c3a24';
+  ctx.fillRect(x, y - 12, 2, 2);
+  if (power <= 0) return;
+  const flick = 0.72 + 0.28 * Math.sin(time * 17 + index * 1.7);
+  const h = Math.max(2, Math.round((3 + 4 * flick) * power));
+  ctx.fillStyle = '#e07a20';
+  ctx.fillRect(x - 1, y - 12 - h, 4, h);
+  ctx.fillStyle = '#fff4b0';
+  ctx.fillRect(x, y - 13 - h, 2, Math.max(2, h - 1));
+  if (power < 1) {
+    const spark = Math.sin(time * 28 + index);
+    ctx.fillStyle = '#fff6c0';
+    ctx.fillRect(x + spark * 2, y - 14 - h, 1, 1);
+    ctx.fillRect(x - spark * 3, y - 12 - h * 0.4, 1, 1);
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "守住蜡烛",
   "short_name": "守蜡烛",
-  "description": "五次生日。守住蛋糕上的蜡烛。",
+  "description": "五次生日。守住蛋糕，点亮蜡烛。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",

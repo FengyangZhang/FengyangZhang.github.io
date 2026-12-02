@@ -19,6 +19,7 @@ import {
   saveProgress,
 } from '../js/td/progress.js';
 import {
+  cakeStage,
   createMatch,
   hurt,
   moveHero,
@@ -163,16 +164,30 @@ test('coins drop on defeat and the hero picks them up', () => {
   assert.equal(state.coins, coins + 7);
 });
 
-test('reaching the cake steals candles and can lose the level', () => {
+test('reaching the cake takes a bite and can eat it up', () => {
   const state = fresh();
+  assert.equal(state.bites, LEVEL1.cakeHp);
+  assert.equal(cakeStage(state.bites, LEVEL1.cakeHp), 0);
   holdWave(state);
-  state.candles = 1;
   state.enemies.push({
     id: 5, type: 'crab', dist: LEVEL1.pathLen - 1, hp: 40, max: 40, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
   });
   step(state, LEVEL1, 0.05);
-  assert.equal(state.candles, 0);
+  assert.equal(state.bites, LEVEL1.cakeHp - 1);
+  assert.equal(cakeStage(state.bites, LEVEL1.cakeHp), 1);
+  assert.equal(state.phase, 'wave');
+  assert.ok(state.fx.some((fx) => fx.kind === 'crumb'));
+  assert.ok(state.events.some((event) => event.type === 'chomp'));
+  state.bites = 1;
+  state.enemies.push({
+    id: 6, type: 'crab', dist: LEVEL1.pathLen - 1, hp: 40, max: 40, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+  });
+  step(state, LEVEL1, 0.05);
+  assert.equal(state.bites, 0);
+  assert.equal(cakeStage(0, LEVEL1.cakeHp), -1);
   assert.equal(state.phase, 'lost');
+  assert.equal(createMatch(LEVEL1, { intro: false }).bites, LEVEL1.cakeHp);
+  assert.deepEqual([5, 4, 3, 2, 1, 0].map((bites) => cakeStage(bites, 5)), [0, 1, 2, 3, 3, -1]);
 });
 
 test('clearing the last wave wins', () => {
@@ -246,14 +261,25 @@ test('a sensible defense keeps the cake', () => {
     step(state, LEVEL1, 0.05);
     guard += 1;
   }
-  assert.equal(state.phase, 'won', 'candles left ' + state.candles + ' wave ' + state.wave);
-  assert.ok(state.candles > 0);
+  assert.equal(state.phase, 'won', 'bites left ' + state.bites + ' wave ' + state.wave);
+  assert.ok(state.bites > 0);
+  assert.ok(state.wonAt > 0);
 });
 
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v19/);
-  for (const file of ['js/td/main.js', 'js/td/sim.js', 'sprites/td/map.png', 'sprites/toddler.png', 'css/game.css']) {
+  const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
+  assert.match(sw, /xingzhu-escape-v20/);
+  assert.match(ui, /蛋糕被吃光啦/);
+  for (const file of [
+    'js/td/main.js',
+    'js/td/sim.js',
+    'sprites/td/map.png',
+    'sprites/td/cake-0.png',
+    'sprites/td/cake-3.png',
+    'sprites/toddler.png',
+    'css/game.css',
+  ]) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));
     assert.equal(fs.existsSync(path.join(root, file)), true, file);
   }

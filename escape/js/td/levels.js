@@ -49,7 +49,7 @@ export const LEVEL1 = {
   points,
   pathLen: polylineLength(points),
   slots: SLOTS.map((slot) => ({ ...slot, ...cellCenter(slot) })),
-  cake: { x: 159, y: 500 },
+  cake: { x: 159, y: 522 },
   heroStart: cellCenter({ x: 16, y: 30 }),
   cakeHp: 5,
   coins: 160,
@@ -103,10 +103,10 @@ export const LEVEL1 = {
     },
   ],
   intro: [
-    { who: '线仔', text: '有坏玩具要来偷蛋糕上的蜡烛，帮我守住它！' },
+    { who: '线仔', text: '有坏玩具要来吃蛋糕，帮我守住它！' },
     { who: '线仔', text: '点木头台子，把我们放上去。' },
   ],
-  bossLine: '乖哦，把蜡烛给熊熊吧～',
+  bossLine: '乖哦，蛋糕分熊熊一口吧～',
 };
 
 export const CAMPAIGN = [

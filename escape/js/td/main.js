@@ -2,6 +2,16 @@
 
 import { createAudio } from '../engine/audio.js';
 import { CAMPAIGN, getLevel } from './levels.js';
+
+function litAtStart(progress, level) {
+  const order = CAMPAIGN.map((item) => item.candle);
+  const idx = order.indexOf(level.candle);
+  if (idx < 0) return 0;
+  return progress.candles.filter((id) => {
+    const at = order.indexOf(id);
+    return at >= 0 && at < idx;
+  }).length;
+}
 import { grantCandle, loadProgress, saveProgress } from './progress.js';
 import { drawWorld, fitMap, loadArt, screenToMap } from './render.js';
 import {
@@ -67,7 +77,7 @@ function refresh() {
 
 function beginLevel() {
   level = getLevel('age2');
-  state = createMatch(level);
+  state = createMatch(level, { lit: litAtStart(progress, level) });
   selected = null;
   screen = 'play';
   refresh();
@@ -120,7 +130,7 @@ app.addEventListener('click', (event) => {
     selected = null;
   } else if (act === 'retry') {
     const keepIntro = false;
-    state = createMatch(level, { intro: keepIntro });
+    state = createMatch(level, { intro: keepIntro, lit: litAtStart(progress, level) });
     selected = null;
   } else if (act === 'title') {
     screen = 'title';
@@ -178,7 +188,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (state && (state.phase === 'wave' || state.phase === 'build')) step(state, level, dt);
+  if (state && state.phase !== 'intro') step(state, level, dt);
   rewardIfWon();
   playEvents();
   const hud = document.querySelector('.hud');

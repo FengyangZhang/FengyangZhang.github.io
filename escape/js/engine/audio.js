@@ -165,6 +165,10 @@ export function createAudio() {
     alarm() {
       tone(196, 0.14, 'triangle', 0.04);
     },
+    chomp() {
+      tone(180, 0.08, 'triangle', 0.05);
+      setTimeout(() => tone(120, 0.1, 'square', 0.02), 40);
+    },
     roar() {
       tone(150, 0.12, 'sawtooth', 0.025);
     },

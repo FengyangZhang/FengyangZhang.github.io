@@ -33,7 +33,41 @@ function nearestEnemy(level, state, x, y, range) {
 
 function pushFx(state, fx) {
   state.fx.push(fx);
-  if (state.fx.length > 48) state.fx.shift();
+  if (state.fx.length > 64) state.fx.shift();
+}
+
+/** 0 whole, 1 wedge, 2 half, 3 last slice, -1 gone. */
+export function cakeStage(bites, hp) {
+  if (bites <= 0) return -1;
+  if (bites >= hp) return 0;
+  const eaten = hp - bites;
+  if (eaten <= 1) return 1;
+  if (eaten === 2) return 2;
+  return 3;
+}
+
+function biteCake(state, level, bites) {
+  const before = state.bites;
+  state.bites = Math.max(0, state.bites - bites);
+  const taken = before - state.bites;
+  for (let n = 0; n < taken; n++) {
+    pushFx(state, { kind: 'chomp', x: level.cake.x + 6, y: level.cake.y - 18, life: 0.38 });
+    for (let i = 0; i < 6; i++) {
+      pushFx(state, {
+        kind: 'crumb',
+        x: level.cake.x + (Math.random() * 18 - 9),
+        y: level.cake.y - 14,
+        vx: Math.random() * 36 - 18,
+        vy: -18 - Math.random() * 28,
+        life: 0.55 + Math.random() * 0.25,
+        color: i % 2 ? '#f0c2b0' : '#e2b15c',
+      });
+    }
+  }
+  state.shake = 0.45;
+  state.banner = { text: '啊，咬了一口！', life: 1.1 };
+  state.events.push({ type: 'chomp' });
+  if (state.bites <= 0) state.phase = 'lost';
 }
 
 export function hurt(state, level, enemy, amount, stun = 0) {
@@ -75,7 +109,9 @@ export function createMatch(level, opts = {}) {
     phase: showIntro ? 'intro' : 'build',
     line: 0,
     wave: 0,
-    candles: level.cakeHp,
+    bites: level.cakeHp,
+    lit: opts.lit || 0,
+    wonAt: 0,
     coins: level.coins,
     hero: {
       x: level.heroStart.x,
@@ -219,7 +255,14 @@ export function step(state, level, dt) {
     if (state.banner.life <= 0) state.banner = null;
   }
   state.shake = Math.max(0, state.shake - dt);
-  for (const fx of state.fx) fx.life -= dt;
+  for (const fx of state.fx) {
+    fx.life -= dt;
+    if (fx.vx) fx.x += fx.vx * dt;
+    if (fx.vy) {
+      fx.y += fx.vy * dt;
+      fx.vy += 70 * dt;
+    }
+  }
   state.fx = state.fx.filter((fx) => fx.life > 0);
   walkHero(state, level, dt);
   collectDrops(state);
@@ -333,16 +376,7 @@ export function step(state, level, dt) {
       continue;
     }
     if (enemy.dist >= level.pathLen) {
-      const before = state.candles;
-      state.candles = Math.max(0, state.candles - def.steal);
-      for (let i = state.candles; i < before; i++) {
-        const x = level.cake.x - 20 + (i + 0.5) * (40 / level.cakeHp);
-        pushFx(state, { kind: 'smoke', x, y: level.cake.y - 36, life: 0.8 });
-      }
-      state.shake = 0.5;
-      state.banner = { text: '蜡烛灭了一根！', life: 1.15 };
-      state.events.push({ type: 'alarm' });
-      if (state.candles <= 0) state.phase = 'lost';
+      biteCake(state, level, def.steal || 1);
       continue;
     }
     alive.push(enemy);
@@ -353,6 +387,7 @@ export function step(state, level, dt) {
     state.wave += 1;
     if (state.wave >= level.waves.length) {
       state.phase = 'won';
+      state.wonAt = state.time;
       state.events.push({ type: 'cheer' });
     } else {
       state.phase = 'build';

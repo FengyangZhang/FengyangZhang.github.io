@@ -17,6 +17,13 @@ function candles(lit, total) {
     '<span>' + n + '/' + total + '</span></div>';
 }
 
+function bites(left, total) {
+  const n = Math.max(0, Math.min(total, left));
+  let icons = '';
+  for (let i = 0; i < total; i++) icons += '<i class="bite' + (i < n ? ' on' : '') + '"></i>';
+  return '<span class="bites" aria-label="蛋糕 ' + n + '/' + total + '">' + icons + '</span>';
+}
+
 function portrait(who) {
   if (who === '线仔') return 'sprites/td/cowboy.png';
   if (who === '青青') return 'sprites/td/dino.png';
@@ -35,7 +42,7 @@ export function createUI(root) {
       phase: model.state?.phase,
       line: model.state?.line,
       coins: model.state?.coins,
-      candles: model.state?.candles,
+      bites: model.state?.bites,
       wave: model.state?.wave,
       selected: model.selected,
       banner: model.state?.banner?.text || '',
@@ -64,10 +71,11 @@ function hud(model) {
   return (
     '<header class="hud">' +
       '<div class="room"><b>两岁</b><span>守蛋糕</span></div>' +
-      candles(state.candles, model.level.cakeHp) +
+      candles(model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
-    '<div class="status">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</div>'
+    '<div class="status">' + bites(state.bites, model.level.cakeHp) +
+      '<span>币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
   );
 }
 
@@ -122,7 +130,7 @@ function overlay(model, state) {
   if (state.phase === 'lost') {
     return (
       '<div class="sheet end">' +
-        '<h2>蜡烛被偷光啦</h2>' +
+        '<h2>蛋糕被吃光啦</h2>' +
         '<p>再守一次就好。</p>' +
         '<button class="btn" data-act="retry">再守一次</button>' +
       '</div>'
@@ -133,7 +141,7 @@ function overlay(model, state) {
       '<div class="sheet end win">' +
         '<div class="big-candle"></div>' +
         '<h2>守住啦！</h2>' +
-        '<p>这支蜡烛还在。</p>' +
+        '<p>第一支蜡烛点着了。</p>' +
         '<button class="btn" data-act="title">收下</button>' +
       '</div>'
     );
@@ -152,8 +160,8 @@ function title(model) {
     '<div class="title">' +
       '<div class="card">' +
         '<p class="eyebrow">五支生日蜡烛</p>' +
-        '<h1>守住蜡烛</h1>' +
-        '<p>坏玩具要来偷蛋糕。你来守。</p>' +
+        '<h1>守住蛋糕</h1>' +
+        '<p>坏玩具要来吃蛋糕。守住它，蜡烛才会亮。</p>' +
         candles(model.progress.candles.length, CANDLE_TOTAL) +
         '<button class="btn" data-act="play">' + (have ? '再守两岁' : '从两岁开始') + '</button>' +
         '<button class="btn ghost" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
