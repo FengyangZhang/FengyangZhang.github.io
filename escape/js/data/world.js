@@ -157,7 +157,7 @@ export const HINTS = {
   shapes: [
     '找一样的洞。',
     '星星找星星洞。',
-    '放进去，盒子会开。',
+    '放进去，盒子就开啦。',
   ],
 };
 
@@ -265,7 +265,7 @@ export const DIALOGUES = {
   ],
   candleGet: [
     { who: '小小烛', text: '哇，亮亮的！' },
-    { who: '星卫', text: '第一支蜡烛，门开了条缝。' },
+    { who: '星卫', text: '蜡烛亮啦，门开了条缝。' },
   ],
   momSeek: [
     { who: '妈妈', text: '妈妈在门口呢。' },
@@ -276,14 +276,14 @@ export const DIALOGUES = {
     { who: '爸爸', text: '放错了也没关系。' },
   ],
   momShapes: [
-    { who: '妈妈', text: '这个盒子认样子。' },
-    { who: '爸爸', text: '里面有亮亮的。' },
+    { who: '妈妈', text: '看它像什么就好。' },
+    { who: '爸爸', text: '里面亮亮的哦！' },
   ],
   rangerTalk: [
     { who: '星卫', text: '我守着，你去找。' },
   ],
   potatoTalk: [
-    { who: '豆豆', text: '鼻子能拔，今天先笑。' },
+    { who: '豆豆', text: '嘿，我的鼻子会掉下来哦！' },
   ],
   slinkyTalk: [
     { who: '圈圈', text: '叫我一声，我弹过去！' },
@@ -292,7 +292,7 @@ export const DIALOGUES = {
     { who: '三目', text: '三只眼睛都在看你。' },
   ],
   armyTalk: [
-    { who: '绿兵', text: '人小，可是很多！' },
+    { who: '绿兵', text: '我们很小，人可多啦！' },
   ],
   pigTalk: [
     { who: '存存', text: '别盯着我的耳朵。' },
@@ -304,7 +304,7 @@ export const DIALOGUES = {
     { who: '小穗', text: '帽子是我的。' },
   ],
   cowboyTalk: [
-    { who: '线仔', text: '过来呀，帽子借你瞧。' },
+    { who: '线仔', text: '过来呀，看我的帽子！' },
   ],
   horseTalk: [
     { who: '木木', text: '我想滚来滚去。' },
