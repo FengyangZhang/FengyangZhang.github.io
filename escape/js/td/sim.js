@@ -1,6 +1,6 @@
 /** Pure tower-defense rules. Rendering and audio listen to the returned state. */
 
-import { pointAlong } from './layout.js';
+import { COLS, ROWS, cellCenter, isBlocked, pointAlong } from './layout.js';
 
 function helperDef(level, tower) {
   const base = level.helpers.find((item) => item.id === tower.helperId);
@@ -113,10 +113,13 @@ export function createMatch(level, opts = {}) {
     lit: opts.lit || 0,
     wonAt: 0,
     coins: level.coins,
+    countdown: null,
     hero: {
       x: level.heroStart.x,
       y: level.heroStart.y,
       dest: null,
+      mark: null,
+      path: null,
       facing: 'down',
       cool: 0,
     },
@@ -144,18 +147,27 @@ export function startWave(state, level) {
   if (state.phase !== 'build') return false;
   if (state.wave >= level.waves.length) return false;
   const wave = level.waves[state.wave];
-  let when = 0.4;
+  let when = 0.7;
   state.queue = [];
   for (const group of wave.groups) {
+    when += group.pause || 0;
     for (let i = 0; i < group.count; i++) {
       state.queue.push({ type: group.type, in: when });
       when += group.gap;
     }
   }
+  state.countdown = null;
   state.phase = 'wave';
   state.banner = { text: wave.banner, life: 1.7 };
   state.events.push({ type: 'wave' });
   return true;
+}
+
+export function skipBreak(state, level) {
+  if (state.phase !== 'build' || state.countdown == null) return false;
+  state.coins += level.skipBonus || 0;
+  state.events.push({ type: 'coin' });
+  return startWave(state, level);
 }
 
 export function placeTower(state, level, slotId, helperId) {
@@ -190,31 +202,157 @@ export function sellTower(state, level, slotId) {
   return true;
 }
 
+function cellOf(x, y, tile) {
+  return {
+    x: Math.max(0, Math.min(COLS - 1, Math.floor(x / tile))),
+    y: Math.max(0, Math.min(ROWS - 1, Math.floor(y / tile))),
+  };
+}
+
+function nearestOpen(level, x, y) {
+  const tile = level.tile;
+  const start = cellOf(x, y, tile);
+  if (!isBlocked(start.x, start.y)) return { x: start.x, y: start.y, px: x, py: y };
+  let best = null;
+  let bestD = 1e9;
+  for (let radius = 1; radius < 14; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const cx = start.x + dx;
+        const cy = start.y + dy;
+        if (isBlocked(cx, cy)) continue;
+        const center = cellCenter({ x: cx, y: cy }, tile);
+        const dist = Math.hypot(center.x - x, center.y - y);
+        if (dist < bestD) {
+          bestD = dist;
+          best = { x: cx, y: cy, px: center.x, py: center.y };
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return { x: start.x, y: start.y, px: x, py: y };
+}
+
+function lineClear(level, ax, ay, bx, by) {
+  const tile = level.tile;
+  const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (tile * 0.45)));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cell = cellOf(ax + (bx - ax) * t, ay + (by - ay) * t, tile);
+    if (isBlocked(cell.x, cell.y)) return false;
+  }
+  return true;
+}
+
+function smoothPath(level, from, points) {
+  const out = [];
+  let ax = from.x;
+  let ay = from.y;
+  let i = 0;
+  while (i < points.length) {
+    let next = i;
+    while (next + 1 < points.length && lineClear(level, ax, ay, points[next + 1].x, points[next + 1].y)) next += 1;
+    out.push(points[next]);
+    ax = points[next].x;
+    ay = points[next].y;
+    i = next + 1;
+  }
+  return out;
+}
+
+function findPath(level, from, goal) {
+  const tile = level.tile;
+  const start = cellOf(from.x, from.y, tile);
+  const startOpen = !isBlocked(start.x, start.y);
+  const key = (x, y) => x + ',' + y;
+  if (start.x === goal.x && start.y === goal.y) return [{ x: goal.px, y: goal.py }];
+  const blocked = (x, y) => (x === start.x && y === start.y && !startOpen ? false : isBlocked(x, y));
+  const heuristic = (x, y) => Math.abs(x - goal.x) + Math.abs(y - goal.y);
+  const open = [{ x: start.x, y: start.y, f: heuristic(start.x, start.y) }];
+  const came = new Map();
+  const score = new Map([[key(start.x, start.y), 0]]);
+  const closed = new Set();
+  while (open.length) {
+    let pick = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[pick].f) pick = i;
+    const cur = open.splice(pick, 1)[0];
+    const here = key(cur.x, cur.y);
+    if (closed.has(here)) continue;
+    closed.add(here);
+    if (cur.x === goal.x && cur.y === goal.y) {
+      const cells = [cur];
+      let walk = here;
+      while (came.has(walk)) {
+        const prev = came.get(walk);
+        cells.push(prev);
+        walk = key(prev.x, prev.y);
+      }
+      cells.reverse();
+      const points = cells.slice(1).map((cell) => cellCenter(cell, tile));
+      points.push({ x: goal.px, y: goal.py });
+      return smoothPath(level, from, points);
+    }
+    const soFar = score.get(here) ?? 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || blocked(nx, ny)) continue;
+      const nextKey = key(nx, ny);
+      const nextScore = soFar + 1;
+      if (nextScore >= (score.get(nextKey) ?? 1e9)) continue;
+      score.set(nextKey, nextScore);
+      came.set(nextKey, cur);
+      open.push({ x: nx, y: ny, f: nextScore + heuristic(nx, ny) });
+    }
+  }
+  return [{ x: goal.px, y: goal.py }];
+}
+
 export function moveHero(state, level, x, y) {
   if (state.phase === 'won' || state.phase === 'lost' || state.phase === 'intro') return;
-  state.hero.dest = {
-    x: Math.max(8, Math.min(level.mapW - 8, x)),
-    y: Math.max(8, Math.min(level.mapH - 8, y)),
-  };
+  const goal = nearestOpen(level, x, y);
+  const hero = state.hero;
+  if (Math.hypot(goal.px - hero.x, goal.py - hero.y) < 2) {
+    hero.path = null;
+    hero.dest = null;
+    hero.mark = null;
+    return;
+  }
+  hero.path = findPath(level, hero, goal);
+  hero.mark = { x: goal.px, y: goal.py };
+  hero.dest = hero.mark;
 }
 
 function walkHero(state, level, dt) {
   const hero = state.hero;
-  if (!hero.dest) return;
-  const dx = hero.dest.x - hero.x;
-  const dy = hero.dest.y - hero.y;
+  const path = hero.path;
+  if (!path || !path.length) {
+    hero.dest = null;
+    hero.mark = null;
+    return;
+  }
+  const target = path[0];
+  const dx = target.x - hero.x;
+  const dy = target.y - hero.y;
   const dist = Math.hypot(dx, dy);
   const stepDist = level.hero.speed * dt;
-  if (dist <= stepDist) {
-    hero.x = hero.dest.x;
-    hero.y = hero.dest.y;
-    hero.dest = null;
+  if (dist <= Math.max(1.5, stepDist)) {
+    hero.x = target.x;
+    hero.y = target.y;
+    path.shift();
+    if (!path.length) {
+      hero.path = null;
+      hero.dest = null;
+      hero.mark = null;
+    }
   } else {
     hero.x += (dx / dist) * stepDist;
     hero.y += (dy / dist) * stepDist;
+    if (Math.abs(dx) > Math.abs(dy)) hero.facing = dx >= 0 ? 'right' : 'left';
+    else if (Math.abs(dy) > 0.5) hero.facing = dy >= 0 ? 'down' : 'up';
   }
-  if (Math.abs(dx) > Math.abs(dy)) hero.facing = dx >= 0 ? 'right' : 'left';
-  else if (Math.abs(dy) > 0.4) hero.facing = dy >= 0 ? 'down' : 'up';
 }
 
 function collectDrops(state) {
@@ -266,6 +404,11 @@ export function step(state, level, dt) {
   state.fx = state.fx.filter((fx) => fx.life > 0);
   walkHero(state, level, dt);
   collectDrops(state);
+
+  if (state.phase === 'build' && state.countdown != null) {
+    state.countdown -= dt;
+    if (state.countdown <= 0) startWave(state, level);
+  }
 
   if (state.phase !== 'wave') return state;
 
@@ -388,10 +531,12 @@ export function step(state, level, dt) {
     if (state.wave >= level.waves.length) {
       state.phase = 'won';
       state.wonAt = state.time;
+      state.countdown = null;
       state.events.push({ type: 'cheer' });
     } else {
       state.phase = 'build';
-      state.banner = { text: '这一波打完啦', life: 1.3 };
+      state.countdown = level.breakTime;
+      state.banner = { text: '歇一会儿', life: 1.2 };
     }
   }
   if (state.phase === 'lost') state.events.push({ type: 'fail' });

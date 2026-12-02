@@ -94,6 +94,37 @@ export function polylineLength(points) {
   return total;
 }
 
+function fillRect(into, x0, y0, x1, y1) {
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) into.push(x + ',' + y);
+  }
+}
+
+/** Furniture the toddler walks around. The enemy path stays open. */
+const furniture = [];
+fillRect(furniture, 0, 0, 17, 5);
+fillRect(furniture, 0, 6, 3, 9);
+fillRect(furniture, 4, 6, 5, 8);
+fillRect(furniture, 6, 6, 12, 6);
+fillRect(furniture, 13, 4, 17, 8);
+fillRect(furniture, 0, 15, 3, 17);
+fillRect(furniture, 15, 15, 17, 17);
+fillRect(furniture, 1, 18, 2, 20);
+fillRect(furniture, 5, 10, 5, 11);
+fillRect(furniture, 2, 12, 2, 13);
+fillRect(furniture, 15, 10, 15, 11);
+fillRect(furniture, 13, 13, 13, 14);
+fillRect(furniture, 5, 23, 12, 26);
+fillRect(furniture, 13, 22, 17, 28);
+
+const pathKeys = new Set(tracePath(WAYPOINTS).map((cell) => cell.x + ',' + cell.y));
+export const BLOCKED = new Set(furniture.filter((key) => !pathKeys.has(key)));
+
+export function isBlocked(x, y) {
+  if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
+  return BLOCKED.has(x + ',' + y);
+}
+
 export function pointAlong(points, dist) {
   if (!points.length) return { x: 0, y: 0 };
   if (dist <= 0) return { x: points[0].x, y: points[0].y };
