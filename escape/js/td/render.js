@@ -44,21 +44,17 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function drawFoam(ctx, cell, tile, color, links) {
-  const x = cell.x * tile + 1;
-  const y = cell.y * tile + 1;
-  const s = tile - 2;
+  const x = cell.x * tile;
+  const y = cell.y * tile;
   ctx.fillStyle = color;
-  roundRect(ctx, x, y, s, s, 3);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.38)';
-  ctx.fillRect(x + 2, y + 2, s - 4, 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  ctx.fillRect(x + 2, y + s - 3, s - 4, 2);
-  ctx.fillStyle = color;
-  if (links.n) ctx.fillRect(x + 5, y - 2, s - 10, 4);
-  if (links.s) ctx.fillRect(x + 5, y + s - 2, s - 10, 4);
-  if (links.w) ctx.fillRect(x - 2, y + 5, 4, s - 10);
-  if (links.e) ctx.fillRect(x + s - 2, y + 5, 4, s - 10);
+  ctx.fillRect(x, y, tile, tile);
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.fillRect(x + 2, y + 2, tile - 4, 3);
+  ctx.fillStyle = 'rgba(40,24,16,0.55)';
+  if (!links.n) ctx.fillRect(x, y, tile, 2);
+  if (!links.s) ctx.fillRect(x, y + tile - 2, tile, 2);
+  if (!links.w) ctx.fillRect(x, y, 2, tile);
+  if (!links.e) ctx.fillRect(x + tile - 2, y, 2, tile);
 }
 
 function drawStar(ctx, cx, cy, r, color) {
@@ -91,43 +87,48 @@ function blit(ctx, img, x, y, height) {
   ctx.drawImage(img, Math.round(x - width / 2), Math.round(y - height), width, height);
 }
 
-function drawHero(ctx, state) {
+function drawHero(ctx, state, level, showRange) {
   const sheet = sheets.hero;
   const hero = state.hero;
+  const tile = level.tile;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 220, 140, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(hero.x, hero.y + 1, tile * 0.42, tile * 0.18, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (showRange) {
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(255, 236, 160, 0.9)';
+    ctx.beginPath();
+    ctx.arc(hero.x, hero.y, level.hero.range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
   if (!ready(sheet)) return;
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
-  const scale = 0.82;
-  const dw = 24 * scale;
-  const dh = 50 * scale;
+  const dh = tile * 1.2;
+  const dw = dh * (24 / 50);
   ctx.drawImage(sheet, col * 24, row * 50, 24, 50, Math.round(hero.x - dw / 2), Math.round(hero.y - dh + 2), dw, dh);
 }
 
-function drawCake(ctx, level, state) {
-  const wobble = state.shake > 0 ? Math.sin(state.time * 46) * 3 : 0;
-  const x = level.cake.x + wobble;
-  const y = level.cake.y;
-  ctx.fillStyle = '#6b4228';
-  ctx.fillRect(x - 16, y - 6, 32, 8);
-  ctx.fillStyle = '#f4d2e8';
-  ctx.fillRect(x - 12, y - 16, 24, 12);
-  ctx.fillStyle = '#fff6ea';
-  ctx.fillRect(x - 12, y - 18, 24, 4);
-  const flames = Math.max(0, Math.min(6, state.candles));
-  for (let i = 0; i < flames; i++) {
-    const cx = x - 10 + i * 4;
-    ctx.fillStyle = '#fff1a8';
-    ctx.fillRect(cx, y - 23, 2, 4);
-  }
+function hpBar(ctx, x, y, hp, max, width) {
+  ctx.fillStyle = '#2a1c14';
+  ctx.fillRect(x - width / 2, y, width, 3);
+  ctx.fillStyle = hp / max > 0.4 ? '#7dce6a' : '#e85d4c';
+  ctx.fillRect(x - width / 2, y, width * Math.max(0, hp / max), 3);
 }
 
 export function drawWorld(ctx, view, level, state, selectedId) {
   const { scale, ox, oy } = view;
   const dpr = view.dpr || 1;
+  const wobble = state.shake > 0 ? Math.round(Math.sin(state.time * 48) * 3) : 0;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#1a120c';
+  ctx.fillStyle = '#8d5a32';
   ctx.fillRect(0, 0, view.w, view.h);
-  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox + wobble, dpr * oy);
   ctx.imageSmoothingEnabled = false;
 
   if (ready(sheets.map)) ctx.drawImage(sheets.map, 0, 0);
@@ -154,15 +155,25 @@ export function drawWorld(ctx, view, level, state, selectedId) {
     const slot = level.slots.find((item) => item.id === tower.slotId);
     const help = level.helpers.find((item) => item.id === tower.helperId);
     if (!slot || !help) continue;
-    if (help.kind === 'slow' && slot.id === selectedId) {
+    if (help.kind === 'slow') {
       const range = tower.rank && help.up?.range ? help.up.range : help.range;
-      ctx.strokeStyle = 'rgba(232, 176, 74, 0.4)';
+      const pulse = (state.time * 1.4) % 1;
+      ctx.strokeStyle = 'rgba(232, 196, 90, ' + (0.55 - pulse * 0.4) + ')';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(slot.x, slot.y, range, 0, Math.PI * 2);
+      ctx.arc(slot.x, slot.y, range * (0.35 + pulse * 0.65), 0, Math.PI * 2);
       ctx.stroke();
+      if (slot.id === selectedId) {
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(255, 220, 120, 0.8)';
+        ctx.beginPath();
+        ctx.arc(slot.x, slot.y, range, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
-    blit(ctx, sheets[tower.helperId], slot.x, slot.y + 6, tower.helperId === 'dino' ? 34 : 30);
+    const stand = help.kind === 'dino' ? level.tile * 1.6 : level.tile * 1.45;
+    blit(ctx, sheets[tower.helperId], slot.x, slot.y + 8, stand);
     if (tower.rank) drawStar(ctx, slot.x + 8, slot.y - 16, 3, '#ffe08a');
   }
 
@@ -175,24 +186,44 @@ export function drawWorld(ctx, view, level, state, selectedId) {
 
   const actors = state.enemies.map((enemy) => {
     const at = pointAlong(level.points, enemy.dist);
-    return { y: at.y, draw: () => drawEnemy(ctx, enemy, at) };
+    return { y: at.y, draw: () => drawEnemy(ctx, enemy, at, level.tile) };
   });
-  actors.push({ y: state.hero.y, draw: () => drawHero(ctx, state) });
+  actors.push({
+    y: state.hero.y,
+    draw: () => drawHero(ctx, state, level, !selectedId || selectedId === 'hero'),
+  });
   actors.sort((a, b) => a.y - b.y);
   for (const actor of actors) actor.draw();
 
   for (const shot of state.shots) {
-    ctx.fillStyle = shot.kind === 'lasso' ? '#c47a32' : shot.kind === 'block' ? '#f5c20e' : '#fff6d0';
-    const size = shot.kind === 'block' ? 5 : 4;
-    ctx.fillRect(shot.x - size / 2, shot.y - size / 2, size, size);
+    if (shot.kind === 'lasso') {
+      ctx.strokeStyle = '#c47a32';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(shot.ox, shot.oy);
+      ctx.quadraticCurveTo((shot.ox + shot.x) / 2, (shot.oy + shot.y) / 2 - 10, shot.x, shot.y);
+      ctx.stroke();
+      ctx.strokeStyle = '#f0d090';
+      ctx.beginPath();
+      ctx.arc(shot.x, shot.y, 4, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (shot.kind === 'block') {
+      ctx.fillStyle = '#2a1c14';
+      ctx.fillRect(shot.x - 4, shot.y - 4, 8, 8);
+      ctx.fillStyle = '#f5c20e';
+      ctx.fillRect(shot.x - 3, shot.y - 3, 6, 6);
+    } else {
+      ctx.fillStyle = '#fff6d0';
+      ctx.fillRect(shot.x - 2, shot.y - 2, 4, 4);
+    }
   }
 
   for (const fx of state.fx) {
     if (fx.kind === 'roar') {
-      ctx.strokeStyle = 'rgba(120, 180, 70, 0.7)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(190, 230, 90, 0.9)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(fx.x, fx.y, fx.r * (1 - fx.life), 0, Math.PI * 2);
+      ctx.arc(fx.x, fx.y, Math.max(6, fx.r * (1 - fx.life / 0.35)), 0, Math.PI * 2);
       ctx.stroke();
     } else if (fx.kind === 'puff') {
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
@@ -211,7 +242,6 @@ export function drawWorld(ctx, view, level, state, selectedId) {
     }
   }
 
-  drawCake(ctx, level, state);
   const boss = state.enemies.find((enemy) => enemy.boss);
   if (boss) {
     const at = pointAlong(level.points, boss.dist);
@@ -223,23 +253,26 @@ export function drawWorld(ctx, view, level, state, selectedId) {
   }
 }
 
-function drawEnemy(ctx, enemy, at) {
+function drawEnemy(ctx, enemy, at, tile) {
   const img = sheets[enemy.type];
-  const height = enemy.boss ? 46 : enemy.type === 'clown' ? 36 : 28;
-  ctx.save();
-  if (enemy.flash > 0) ctx.globalAlpha = 0.65;
-  blit(ctx, img, at.x, at.y + 4, height);
+  const height = enemy.boss ? tile * 2 : tile;
+  blit(ctx, img, at.x, at.y + 2, height);
+  if (enemy.flash > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(at.x - height / 2, at.y - height, height, height);
+  }
   if (!ready(img)) {
-    ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#888';
+    ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#c04030';
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
-  ctx.restore();
+  hpBar(ctx, at.x, at.y - height - 2, enemy.hp, enemy.max, enemy.boss ? tile * 1.6 : tile * 0.9);
 }
 
 export function fitMap(viewW, viewH, level, top, bottom) {
   const availW = viewW;
   const availH = Math.max(80, viewH - top - bottom);
-  const scale = Math.max(1, Math.floor(Math.min(availW / level.mapW, availH / level.mapH)));
+  let scale = Math.floor(Math.min(availW / level.mapW, availH / level.mapH));
+  if (scale < 1) scale = 1;
   const ox = Math.floor((availW - level.mapW * scale) / 2);
   const oy = top + Math.floor((availH - level.mapH * scale) / 2);
   return { w: viewW, h: viewH, scale, ox, oy };

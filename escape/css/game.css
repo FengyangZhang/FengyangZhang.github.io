@@ -197,7 +197,17 @@ html, body {
   border: 3px solid var(--line);
 }
 .sheet p { margin: 4px 0 8px; }
-.sheet.end { display: block; text-align: center; top: 34%; bottom: auto; }
+.sheet.end {
+  display: block;
+  text-align: center;
+  top: auto;
+  bottom: calc(8px + var(--safe-b));
+  padding: 8px 12px;
+}
+.sheet.end h2 { font-size: 22px; margin: 4px 0; }
+.sheet.end p { margin: 2px 0 8px; }
+.big-candle { width: 18px; height: 32px; }
+.big-candle::before { left: 4px; top: -12px; width: 8px; height: 12px; }
 .sheet h2 { margin: 8px 0; font-size: 28px; }
 .big-candle {
   width: 28px;

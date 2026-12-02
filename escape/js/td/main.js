@@ -149,7 +149,9 @@ canvas.addEventListener('pointerdown', (event) => {
   const rect = canvas.getBoundingClientRect();
   const map = screenToMap(event.clientX - rect.left, event.clientY - rect.top, mapView);
   const slot = pickSlot(map);
-  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, slot: !!slot, map };
+  const onHero = Math.hypot(map.x - state.hero.x, map.y - state.hero.y) < 16;
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, slot: !!slot, hero: onHero, map };
+  if (onHero && !slot) selected = 'hero';
   if (!slot) moveHero(state, level, map.x, map.y);
 });
 
@@ -181,7 +183,7 @@ function frame(now) {
   playEvents();
   const hud = document.querySelector('.hud');
   const dock = document.querySelector('.dock');
-  const top = hud ? hud.offsetHeight + 28 : 0;
+  const top = hud ? hud.offsetHeight : 0;
   const bottom = dock ? dock.offsetHeight : 0;
   if (level) mapView = fitMap(view.w, view.h, level, top, bottom);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);

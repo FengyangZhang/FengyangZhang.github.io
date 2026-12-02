@@ -252,7 +252,7 @@ test('a sensible defense keeps the cake', () => {
 
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v16/);
+  assert.match(sw, /xingzhu-escape-v17/);
   for (const file of ['js/td/main.js', 'js/td/sim.js', 'sprites/td/map.png', 'sprites/toddler.png', 'css/game.css']) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));
     assert.equal(fs.existsSync(path.join(root, file)), true, file);

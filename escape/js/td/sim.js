@@ -200,6 +200,8 @@ function fire(state, x, y, target, speed, damage, stun, kind) {
   state.shots.push({
     x,
     y,
+    ox: x,
+    oy: y,
     targetId: target.id,
     speed,
     damage,

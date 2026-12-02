@@ -1,39 +1,41 @@
 /** Tile grid for every level. Paths, slots, and movement all come from these waypoints. */
 
-export const TILE = 16;
-export const COLS = 12;
-export const ROWS = 18;
+export const TILE = 20;
+export const COLS = 18;
+export const ROWS = 32;
 
-/** Orthogonal corners only. Level 1 snakes across the nursery floor. */
+/** Orthogonal corners. Starts under the window and ends on the cake. */
 export const WAYPOINTS = [
-  { x: 6, y: 2 },
-  { x: 6, y: 4 },
-  { x: 9, y: 4 },
   { x: 9, y: 7 },
-  { x: 2, y: 7 },
-  { x: 2, y: 10 },
-  { x: 8, y: 10 },
-  { x: 8, y: 13 },
-  { x: 3, y: 13 },
-  { x: 3, y: 16 },
+  { x: 9, y: 11 },
+  { x: 4, y: 11 },
+  { x: 4, y: 14 },
+  { x: 13, y: 14 },
+  { x: 13, y: 17 },
+  { x: 5, y: 17 },
+  { x: 5, y: 20 },
+  { x: 12, y: 20 },
+  { x: 12, y: 22 },
+  { x: 6, y: 22 },
+  { x: 6, y: 25 },
 ];
 
 /** Bends where one tower can see two lanes. */
 export const SLOTS = [
-  { id: 'a', x: 7, y: 5 },
-  { id: 'b', x: 8, y: 5 },
-  { id: 'c', x: 5, y: 5 },
-  { id: 'd', x: 7, y: 6 },
-  { id: 'e', x: 4, y: 8 },
-  { id: 'f', x: 6, y: 8 },
-  { id: 'g', x: 5, y: 9 },
-  { id: 'h', x: 3, y: 8 },
-  { id: 'i', x: 7, y: 8 },
-  { id: 'j', x: 5, y: 11 },
-  { id: 'k', x: 6, y: 11 },
-  { id: 'l', x: 7, y: 12 },
-  { id: 'm', x: 4, y: 14 },
-  { id: 'n', x: 6, y: 14 },
+  { id: 'a', x: 8, y: 12 },
+  { id: 'b', x: 6, y: 12 },
+  { id: 'c', x: 7, y: 13 },
+  { id: 'd', x: 8, y: 15 },
+  { id: 'e', x: 10, y: 15 },
+  { id: 'f', x: 7, y: 16 },
+  { id: 'g', x: 11, y: 16 },
+  { id: 'h', x: 7, y: 18 },
+  { id: 'i', x: 9, y: 18 },
+  { id: 'j', x: 10, y: 18 },
+  { id: 'k', x: 8, y: 19 },
+  { id: 'l', x: 8, y: 21 },
+  { id: 'm', x: 10, y: 21 },
+  { id: 'n', x: 11, y: 12 },
 ];
 
 export function countTurns(waypoints) {
