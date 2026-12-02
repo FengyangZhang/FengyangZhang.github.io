@@ -1,0 +1,244 @@
+/** Boot, touch, and the frame loop for the tower defense. */
+
+import { createAudio } from '../engine/audio.js';
+import { CAMPAIGN, getLevel } from './levels.js';
+
+function litAtStart(progress, level) {
+  const order = CAMPAIGN.map((item) => item.candle);
+  const idx = order.indexOf(level.candle);
+  if (idx < 0) return 0;
+  return progress.candles.filter((id) => {
+    const at = order.indexOf(id);
+    return at >= 0 && at < idx;
+  }).length;
+}
+import { grantCandle, loadProgress, saveProgress } from './progress.js';
+import { drawWorld, fitMap, loadArt, screenToMap } from './render.js';
+import {
+  createMatch,
+  dismissIntro,
+  moveHero,
+  placeTower,
+  sellTower,
+  startWave,
+  step,
+  upgradeTower,
+} from './sim.js';
+import { createUI } from './ui.js';
+
+const canvas = document.getElementById('view');
+const ctx = canvas.getContext('2d', { alpha: false });
+const app = document.getElementById('app');
+const audio = createAudio();
+const ui = createUI(app);
+const art = loadArt();
+void art;
+
+const view = { w: 1, h: 1, dpr: 1, scale: 1, ox: 0, oy: 0 };
+let screen = 'title';
+let progress = loadProgress(localStorage);
+let level = null;
+let state = null;
+let selected = null;
+let pointer = null;
+let mapView = { scale: 1, ox: 0, oy: 0 };
+
+function resize() {
+  view.w = window.innerWidth;
+  view.h = window.innerHeight;
+  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(view.w * view.dpr);
+  canvas.height = Math.floor(view.h * view.dpr);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+}
+
+resize();
+window.addEventListener('resize', resize);
+
+function soundOn() {
+  return audio.enabled;
+}
+
+function boss() {
+  return state?.enemies.find((enemy) => enemy.boss) || null;
+}
+
+function refresh() {
+  ui.render({
+    screen,
+    state,
+    level,
+    progress,
+    selected,
+    sound: soundOn(),
+    boss: boss(),
+  });
+}
+
+function beginLevel() {
+  level = getLevel('age2');
+  state = createMatch(level, { lit: litAtStart(progress, level) });
+  selected = null;
+  screen = 'play';
+  refresh();
+}
+
+function rewardIfWon() {
+  if (!state || state.phase !== 'won' || state.rewarded) return;
+  state.rewarded = true;
+  grantCandle(progress, level.candle);
+  saveProgress(localStorage, progress);
+}
+
+function playEvents() {
+  if (!state) return;
+  for (const event of state.events) {
+    const fn = audio[event.type];
+    if (typeof fn === 'function') fn.call(audio);
+  }
+  state.events.length = 0;
+}
+
+app.addEventListener('click', (event) => {
+  const el = event.target.closest('[data-act]');
+  if (!el) return;
+  audio.unlock();
+  const act = el.dataset.act;
+  if (act === 'mute') {
+    audio.toggle();
+    ui.invalidate();
+    refresh();
+    return;
+  }
+  if (act === 'play') {
+    beginLevel();
+    return;
+  }
+  if (!state) return;
+  if (act === 'talk') {
+    if (state.line < level.intro.length - 1) state.line += 1;
+    else dismissIntro(state);
+  } else if (act === 'wave') {
+    startWave(state, level);
+  } else if (act === 'place') {
+    if (!selected) state.banner = { text: '先点一个台子', life: 1.1 };
+    else placeTower(state, level, selected, el.dataset.id);
+  } else if (act === 'upgrade') {
+    upgradeTower(state, level, selected);
+  } else if (act === 'sell') {
+    sellTower(state, level, selected);
+    selected = null;
+  } else if (act === 'retry') {
+    const keepIntro = false;
+    state = createMatch(level, { intro: keepIntro, lit: litAtStart(progress, level) });
+    selected = null;
+  } else if (act === 'title') {
+    screen = 'title';
+    state = null;
+    level = null;
+  }
+  refresh();
+});
+
+function pickSlot(map) {
+  let best = null;
+  let bestD = 14;
+  for (const slot of level.slots) {
+    const dist = Math.hypot(slot.x - map.x, slot.y - map.y);
+    if (dist < bestD) {
+      best = slot;
+      bestD = dist;
+    }
+  }
+  return best;
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (screen !== 'play' || !state || state.phase === 'intro' || state.phase === 'won' || state.phase === 'lost') return;
+  audio.unlock();
+  const rect = canvas.getBoundingClientRect();
+  const map = screenToMap(event.clientX - rect.left, event.clientY - rect.top, mapView);
+  const slot = pickSlot(map);
+  const onHero = Math.hypot(map.x - state.hero.x, map.y - state.hero.y) < 16;
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, slot: !!slot, hero: onHero, map };
+  if (onHero && !slot) selected = 'hero';
+  if (!slot) moveHero(state, level, map.x, map.y);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!pointer || pointer.id !== event.pointerId || pointer.slot) return;
+  const rect = canvas.getBoundingClientRect();
+  const map = screenToMap(event.clientX - rect.left, event.clientY - rect.top, mapView);
+  moveHero(state, level, map.x, map.y);
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  if (!pointer || pointer.id !== event.pointerId) return;
+  const dx = event.clientX - pointer.x;
+  const dy = event.clientY - pointer.y;
+  const dragged = dx * dx + dy * dy > 36;
+  if (pointer.slot && !dragged) {
+    selected = pickSlot(pointer.map)?.id || null;
+    refresh();
+  }
+  pointer = null;
+});
+
+let last = performance.now();
+let dockReserve = 180;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (state && state.phase !== 'intro') step(state, level, dt);
+  rewardIfWon();
+  playEvents();
+  const hud = document.querySelector('.hud');
+  const status = document.querySelector('.status');
+  const dock = document.querySelector('.dock');
+  const top = hud ? hud.offsetHeight : 0;
+  if (dock && dock.offsetHeight) dockReserve = dock.offsetHeight;
+  const bottom = dock ? dock.offsetHeight : dockReserve;
+  const hudBottom = status ? status.offsetTop + status.offsetHeight : top;
+  document.documentElement.style.setProperty('--hud-bottom', hudBottom + 'px');
+  document.documentElement.style.setProperty('--dock-reserve', dockReserve + 'px');
+  if (level) mapView = fitMap(view.w, view.h, level, top, bottom);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  if (screen === 'play' && level && state) {
+    drawWorld(ctx, { ...mapView, w: view.w, h: view.h, dpr: view.dpr }, level, state, selected);
+  }
+  else {
+    ctx.fillStyle = '#1a120c';
+    ctx.fillRect(0, 0, view.w, view.h);
+  }
+  refresh();
+  requestAnimationFrame(frame);
+}
+
+refresh();
+requestAnimationFrame(frame);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  });
+}
+
+const params = new URLSearchParams(location.search);
+if (params.has('dev')) {
+  window.__game = {
+    get state() { return state; },
+    get level() { return level; },
+    progress,
+    audio,
+    beginLevel,
+    refresh,
+    step(dt) { if (state) step(state, level, dt); },
+    place(slotId, helperId) { return placeTower(state, level, slotId, helperId); },
+    start() { return startWave(state, level); },
+    move(x, y) { moveHero(state, level, x, y); },
+    select(id) { selected = id; refresh(); },
+    setScreen(next) { screen = next; refresh(); },
+    CAMPAIGN,
+  };
+}
