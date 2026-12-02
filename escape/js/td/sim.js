@@ -1,0 +1,357 @@
+/** Pure tower-defense rules. Rendering and audio listen to the returned state. */
+
+import { pointAlong } from './layout.js';
+
+function helperDef(level, tower) {
+  const base = level.helpers.find((item) => item.id === tower.helperId);
+  if (!base) return null;
+  if (!tower.rank) return base;
+  return { ...base, ...base.up };
+}
+
+function hypot(ax, ay, bx, by) {
+  return Math.hypot(ax - bx, ay - by);
+}
+
+function enemyPos(level, enemy) {
+  return pointAlong(level.points, enemy.dist);
+}
+
+function nearestEnemy(level, state, x, y, range) {
+  let best = null;
+  let bestD = range;
+  for (const enemy of state.enemies) {
+    const at = enemyPos(level, enemy);
+    const dist = hypot(x, y, at.x, at.y);
+    if (dist <= bestD) {
+      best = enemy;
+      bestD = dist;
+    }
+  }
+  return best;
+}
+
+function pushFx(state, fx) {
+  state.fx.push(fx);
+  if (state.fx.length > 48) state.fx.shift();
+}
+
+export function hurt(state, level, enemy, amount, stun = 0) {
+  if (amount > 0) {
+    enemy.hp -= amount;
+    enemy.flash = 0.14;
+    const at = enemyPos(level, enemy);
+    pushFx(state, { kind: 'num', x: at.x, y: at.y - 16, text: String(amount), life: 0.65 });
+    state.events.push({ type: 'hit' });
+  }
+  if (stun > 0) enemy.stun = Math.max(enemy.stun, stun);
+}
+
+function spawnEnemy(state, level, type, dist) {
+  const def = level.enemies[type];
+  const enemy = {
+    id: state.uid++,
+    type,
+    dist: Math.max(0, dist),
+    hp: def.hp,
+    max: def.hp,
+    flash: 0,
+    stun: 0,
+    slow: 1,
+    skill: def.period || 0,
+    boss: !!def.boss,
+  };
+  state.enemies.push(enemy);
+  if (def.boss && level.bossLine) {
+    state.banner = { text: level.bossLine, life: 2.4 };
+  }
+  return enemy;
+}
+
+export function createMatch(level, opts = {}) {
+  const showIntro = opts.intro !== false && level.intro?.length;
+  return {
+    levelId: level.id,
+    phase: showIntro ? 'intro' : 'build',
+    line: 0,
+    wave: 0,
+    candles: level.cakeHp,
+    coins: level.coins,
+    hero: {
+      x: level.heroStart.x,
+      y: level.heroStart.y,
+      dest: null,
+      facing: 'down',
+      cool: 0,
+    },
+    towers: [],
+    enemies: [],
+    shots: [],
+    drops: [],
+    queue: [],
+    fx: [],
+    events: [],
+    banner: null,
+    shake: 0,
+    time: 0,
+    uid: 1,
+    rewarded: false,
+  };
+}
+
+export function dismissIntro(state) {
+  if (state.phase !== 'intro') return;
+  state.phase = 'build';
+}
+
+export function startWave(state, level) {
+  if (state.phase !== 'build') return false;
+  if (state.wave >= level.waves.length) return false;
+  const wave = level.waves[state.wave];
+  let when = 0.4;
+  state.queue = [];
+  for (const group of wave.groups) {
+    for (let i = 0; i < group.count; i++) {
+      state.queue.push({ type: group.type, in: when });
+      when += group.gap;
+    }
+  }
+  state.phase = 'wave';
+  state.banner = { text: wave.banner, life: 1.7 };
+  state.events.push({ type: 'wave' });
+  return true;
+}
+
+export function placeTower(state, level, slotId, helperId) {
+  if (state.phase === 'won' || state.phase === 'lost' || state.phase === 'intro') return false;
+  if (!level.slots.some((slot) => slot.id === slotId)) return false;
+  if (state.towers.some((tower) => tower.slotId === slotId)) return false;
+  const help = level.helpers.find((item) => item.id === helperId);
+  if (!help || state.coins < help.cost) return false;
+  state.coins -= help.cost;
+  state.towers.push({ slotId, helperId, rank: 0, cool: 0.15 });
+  return true;
+}
+
+export function upgradeTower(state, level, slotId) {
+  const tower = state.towers.find((item) => item.slotId === slotId);
+  if (!tower || tower.rank >= 1) return false;
+  const help = level.helpers.find((item) => item.id === tower.helperId);
+  if (!help || state.coins < help.upgradeCost) return false;
+  state.coins -= help.upgradeCost;
+  tower.rank = 1;
+  return true;
+}
+
+export function sellTower(state, level, slotId) {
+  const index = state.towers.findIndex((item) => item.slotId === slotId);
+  if (index < 0) return false;
+  const tower = state.towers[index];
+  const help = level.helpers.find((item) => item.id === tower.helperId);
+  const spent = help.cost + (tower.rank ? help.upgradeCost : 0);
+  state.coins += Math.round(spent * 0.6);
+  state.towers.splice(index, 1);
+  return true;
+}
+
+export function moveHero(state, level, x, y) {
+  if (state.phase === 'won' || state.phase === 'lost' || state.phase === 'intro') return;
+  state.hero.dest = {
+    x: Math.max(8, Math.min(level.mapW - 8, x)),
+    y: Math.max(8, Math.min(level.mapH - 8, y)),
+  };
+}
+
+function walkHero(state, level, dt) {
+  const hero = state.hero;
+  if (!hero.dest) return;
+  const dx = hero.dest.x - hero.x;
+  const dy = hero.dest.y - hero.y;
+  const dist = Math.hypot(dx, dy);
+  const stepDist = level.hero.speed * dt;
+  if (dist <= stepDist) {
+    hero.x = hero.dest.x;
+    hero.y = hero.dest.y;
+    hero.dest = null;
+  } else {
+    hero.x += (dx / dist) * stepDist;
+    hero.y += (dy / dist) * stepDist;
+  }
+  if (Math.abs(dx) > Math.abs(dy)) hero.facing = dx >= 0 ? 'right' : 'left';
+  else if (Math.abs(dy) > 0.4) hero.facing = dy >= 0 ? 'down' : 'up';
+}
+
+function collectDrops(state) {
+  const hero = state.hero;
+  const drops = [];
+  for (const drop of state.drops) {
+    if (hypot(hero.x, hero.y, drop.x, drop.y) <= 20) {
+      state.coins += drop.value;
+      pushFx(state, { kind: 'coin', x: drop.x, y: drop.y, text: '+' + drop.value, life: 0.55 });
+      state.events.push({ type: 'coin' });
+      continue;
+    }
+    drops.push(drop);
+  }
+  state.drops = drops;
+}
+
+function fire(state, x, y, target, speed, damage, stun, kind) {
+  state.shots.push({
+    x,
+    y,
+    targetId: target.id,
+    speed,
+    damage,
+    stun,
+    kind,
+    life: 1.4,
+  });
+}
+
+export function step(state, level, dt) {
+  dt = Math.max(0, Math.min(0.05, dt));
+  state.time += dt;
+  if (state.banner) {
+    state.banner.life -= dt;
+    if (state.banner.life <= 0) state.banner = null;
+  }
+  state.shake = Math.max(0, state.shake - dt);
+  for (const fx of state.fx) fx.life -= dt;
+  state.fx = state.fx.filter((fx) => fx.life > 0);
+  walkHero(state, level, dt);
+  collectDrops(state);
+
+  if (state.phase !== 'wave') return state;
+
+  for (const item of state.queue) item.in -= dt;
+  const due = state.queue.filter((item) => item.in <= 0);
+  state.queue = state.queue.filter((item) => item.in > 0);
+  for (const item of due) spawnEnemy(state, level, item.type, 0);
+
+  for (const enemy of state.enemies) {
+    enemy.flash = Math.max(0, enemy.flash - dt);
+    enemy.stun = Math.max(0, enemy.stun - dt);
+    enemy.slow = 1;
+    if (!enemy.boss) continue;
+    const def = level.enemies[enemy.type];
+    enemy.skill -= dt;
+    if (enemy.skill > 0) continue;
+    enemy.skill = def.period;
+    enemy.stun = Math.max(enemy.stun, def.pause);
+    const here = enemyPos(level, enemy);
+    const allies = state.enemies.filter((other) => {
+      if (other === enemy || other.boss) return false;
+      const at = enemyPos(level, other);
+      return hypot(here.x, here.y, at.x, at.y) <= def.aura;
+    });
+    if (allies.length) {
+      for (const ally of allies) ally.hp = Math.min(ally.max, ally.hp + def.heal);
+      pushFx(state, { kind: 'heal', x: here.x, y: here.y, life: 0.45 });
+    } else {
+      spawnEnemy(state, level, 'crab', Math.max(0, enemy.dist - level.tile * 2));
+    }
+    state.events.push({ type: 'roar' });
+  }
+
+  for (const tower of state.towers) {
+    const stats = helperDef(level, tower);
+    const slot = level.slots.find((item) => item.id === tower.slotId);
+    if (!stats || !slot) continue;
+    tower.cool -= dt;
+    if (stats.kind === 'slow') {
+      for (const enemy of state.enemies) {
+        const at = enemyPos(level, enemy);
+        if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) enemy.slow = Math.min(enemy.slow, stats.slow);
+      }
+      continue;
+    }
+    if (tower.cool > 0) continue;
+    if (stats.kind === 'roar') {
+      let hit = false;
+      for (const enemy of state.enemies) {
+        const at = enemyPos(level, enemy);
+        if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) {
+          hurt(state, level, enemy, stats.damage, 0);
+          hit = true;
+        }
+      }
+      if (hit) {
+        tower.cool = stats.cooldown;
+        pushFx(state, { kind: 'roar', x: slot.x, y: slot.y, r: stats.range, life: 0.35 });
+        state.events.push({ type: 'roar' });
+      }
+      continue;
+    }
+    const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
+    if (!target) continue;
+    fire(state, slot.x, slot.y - 8, target, stats.shotSpeed, stats.damage, stats.stun || 0, stats.kind);
+    tower.cool = stats.cooldown;
+  }
+
+  const hero = state.hero;
+  hero.cool -= dt;
+  if (hero.cool <= 0) {
+    const target = nearestEnemy(level, state, hero.x, hero.y, level.hero.range);
+    if (target) {
+      fire(state, hero.x, hero.y - 16, target, level.hero.shotSpeed, level.hero.damage, 0, 'block');
+      hero.cool = level.hero.cooldown;
+    }
+  }
+
+  const keptShots = [];
+  for (const shot of state.shots) {
+    shot.life -= dt;
+    const target = state.enemies.find((enemy) => enemy.id === shot.targetId);
+    if (!target || shot.life <= 0) continue;
+    const at = enemyPos(level, target);
+    const dist = hypot(shot.x, shot.y, at.x, at.y);
+    const stepDist = shot.speed * dt;
+    if (dist <= Math.max(8, stepDist)) {
+      hurt(state, level, target, shot.damage, shot.stun);
+      continue;
+    }
+    shot.x += ((at.x - shot.x) / dist) * stepDist;
+    shot.y += ((at.y - shot.y) / dist) * stepDist;
+    keptShots.push(shot);
+  }
+  state.shots = keptShots;
+
+  const alive = [];
+  for (const enemy of state.enemies) {
+    const def = level.enemies[enemy.type];
+    let speed = def.speed;
+    if (enemy.stun > 0) speed = 0;
+    else speed *= enemy.slow;
+    enemy.dist += speed * dt;
+    if (enemy.hp <= 0) {
+      const at = enemyPos(level, enemy);
+      state.drops.push({ x: at.x, y: at.y, value: def.coins });
+      pushFx(state, { kind: 'puff', x: at.x, y: at.y, life: 0.4 });
+      continue;
+    }
+    if (enemy.dist >= level.pathLen) {
+      state.candles = Math.max(0, state.candles - def.steal);
+      state.shake = 0.5;
+      state.banner = { text: '蜡烛被拿走了！', life: 1.15 };
+      state.events.push({ type: 'alarm' });
+      if (state.candles <= 0) state.phase = 'lost';
+      continue;
+    }
+    alive.push(enemy);
+  }
+  state.enemies = alive;
+
+  if (state.phase === 'wave' && state.queue.length === 0 && state.enemies.length === 0) {
+    state.wave += 1;
+    if (state.wave >= level.waves.length) {
+      state.phase = 'won';
+      state.events.push({ type: 'cheer' });
+    } else {
+      state.phase = 'build';
+      state.banner = { text: '这一波打完啦', life: 1.3 };
+    }
+  }
+  if (state.phase === 'lost') state.events.push({ type: 'fail' });
+  return state;
+}

@@ -155,5 +155,22 @@ export function createAudio() {
       setTimeout(() => tone(784, 0.1, 'sine', 0.055), 180);
       setTimeout(() => tone(1046, 0.22, 'triangle', 0.05), 270);
     },
+    hit() {
+      tone(740, 0.035, 'square', 0.018);
+    },
+    coin() {
+      tone(988, 0.06, 'sine', 0.04);
+      setTimeout(() => tone(1318, 0.07, 'sine', 0.03), 45);
+    },
+    alarm() {
+      tone(196, 0.14, 'triangle', 0.04);
+    },
+    roar() {
+      tone(150, 0.12, 'sawtooth', 0.025);
+    },
+    wave() {
+      tone(523, 0.08, 'sine', 0.04);
+      setTimeout(() => tone(659, 0.1, 'sine', 0.035), 80);
+    },
   };
 }
