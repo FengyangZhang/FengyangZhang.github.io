@@ -185,6 +185,7 @@ canvas.addEventListener('pointerup', (event) => {
 });
 
 let last = performance.now();
+let dockReserve = 180;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -192,9 +193,14 @@ function frame(now) {
   rewardIfWon();
   playEvents();
   const hud = document.querySelector('.hud');
+  const status = document.querySelector('.status');
   const dock = document.querySelector('.dock');
   const top = hud ? hud.offsetHeight : 0;
-  const bottom = dock ? dock.offsetHeight : 0;
+  if (dock && dock.offsetHeight) dockReserve = dock.offsetHeight;
+  const bottom = dock ? dock.offsetHeight : dockReserve;
+  const hudBottom = status ? status.offsetTop + status.offsetHeight : top;
+  document.documentElement.style.setProperty('--hud-bottom', hudBottom + 'px');
+  document.documentElement.style.setProperty('--dock-reserve', dockReserve + 'px');
   if (level) mapView = fitMap(view.w, view.h, level, top, bottom);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;

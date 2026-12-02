@@ -214,9 +214,13 @@ html, body {
 .sheet.end {
   display: block;
   text-align: center;
-  top: calc(52px + var(--safe-t));
-  bottom: auto;
-  padding: 8px 12px;
+  top: calc(var(--hud-bottom, 108px) + 12px);
+  bottom: calc(var(--dock-reserve, 180px) + 12px);
+  left: 28px;
+  right: 28px;
+  height: fit-content;
+  margin: auto;
+  padding: 10px 12px;
 }
 .sheet.end h2 { font-size: 22px; margin: 4px 0; }
 .sheet.end p { margin: 2px 0 8px; }

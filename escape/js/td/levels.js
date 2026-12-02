@@ -49,7 +49,7 @@ export const LEVEL1 = {
   points,
   pathLen: polylineLength(points),
   slots: SLOTS.map((slot) => ({ ...slot, ...cellCenter(slot) })),
-  cake: { x: 159, y: 522 },
+  cake: { x: 158, y: 528 },
   heroStart: cellCenter({ x: 16, y: 30 }),
   cakeHp: 5,
   coins: 160,

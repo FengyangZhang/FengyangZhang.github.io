@@ -277,6 +277,7 @@ export function drawWorld(ctx, view, level, state, selectedId) {
   }
 }
 
+const CAKE_SCALE = 1.3;
 const CANDLE_COLORS = ['#f3a0b4', '#7eb6e8', '#e07a68', '#f2c14e', '#9fd4ea'];
 const CANDLE_LAYOUT = {
   0: [[-12, -40], [-6, -44], [0, -46], [6, -44], [12, -40]],
@@ -303,11 +304,14 @@ function drawCake(ctx, level, state) {
   const foot = level.cake.y;
   ctx.fillStyle = 'rgba(62, 32, 14, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(x + 1, foot - 1, 15, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 1, foot - 1, 18, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   const img = stage >= 0 ? sheets['cake' + stage] : null;
   if (ready(img)) {
-    ctx.drawImage(img, Math.round(x - img.naturalWidth / 2), Math.round(foot - img.naturalHeight));
+    const w = Math.round(img.naturalWidth * CAKE_SCALE);
+    const h = Math.round(img.naturalHeight * CAKE_SCALE);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, Math.round(x - w / 2), Math.round(foot - h), w, h);
   } else if (stage < 0) {
     ctx.fillStyle = '#f7f4ef';
     ctx.beginPath();
@@ -326,29 +330,49 @@ function drawCake(ctx, level, state) {
   const spots = CANDLE_LAYOUT[stage] || CANDLE_LAYOUT[0];
   for (let i = 0; i < 5; i++) {
     const [dx, dy] = spots[i];
-    drawCandle(ctx, x + dx, foot + dy, CANDLE_COLORS[i], candlePower(state, i), state.time, i);
+    drawCandle(
+      ctx,
+      x + dx * CAKE_SCALE,
+      foot + dy * CAKE_SCALE,
+      CANDLE_COLORS[i],
+      candlePower(state, i),
+      state.time,
+      i,
+    );
   }
 }
 
 function drawCandle(ctx, x, y, color, power, time, index) {
   ctx.fillStyle = color;
-  ctx.fillRect(x, y - 10, 2, 10);
+  ctx.fillRect(x - 1, y - 14, 3, 14);
   ctx.fillStyle = '#fff6ee';
-  ctx.fillRect(x, y - 10, 1, 10);
+  ctx.fillRect(x - 1, y - 14, 1, 14);
   ctx.fillStyle = '#5c3a24';
-  ctx.fillRect(x, y - 12, 2, 2);
+  ctx.fillRect(x - 1, y - 16, 3, 3);
   if (power <= 0) return;
-  const flick = 0.72 + 0.28 * Math.sin(time * 17 + index * 1.7);
-  const h = Math.max(2, Math.round((3 + 4 * flick) * power));
+  const flick = 0.78 + 0.22 * Math.sin(time * 17 + index * 1.7);
+  const h = Math.max(6, Math.round((7 + 4 * flick) * power));
+  const tip = y - 16 - h;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 176, 64, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(x, tip + h * 0.55, 7, h * 0.85, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 236, 160, 0.7)';
+  ctx.beginPath();
+  ctx.ellipse(x, tip + h * 0.62, 4, h * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
   ctx.fillStyle = '#e07a20';
-  ctx.fillRect(x - 1, y - 12 - h, 4, h);
+  ctx.fillRect(x - 2, tip, 5, h);
   ctx.fillStyle = '#fff4b0';
-  ctx.fillRect(x, y - 13 - h, 2, Math.max(2, h - 1));
+  ctx.fillRect(x - 1, tip + 1, 3, Math.max(4, h - 2));
+  ctx.fillStyle = '#fffef6';
+  ctx.fillRect(x, tip + 2, 1, Math.max(2, Math.round(h * 0.4)));
   if (power < 1) {
     const spark = Math.sin(time * 28 + index);
     ctx.fillStyle = '#fff6c0';
-    ctx.fillRect(x + spark * 2, y - 14 - h, 1, 1);
-    ctx.fillRect(x - spark * 3, y - 12 - h * 0.4, 1, 1);
+    ctx.fillRect(x + spark * 3, tip - 2, 2, 2);
   }
 }
 
