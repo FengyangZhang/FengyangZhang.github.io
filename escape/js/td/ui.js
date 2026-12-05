@@ -17,13 +17,6 @@ function candles(lit, total) {
     '<span>' + n + '/' + total + '</span></div>';
 }
 
-function bites(left, total) {
-  const n = Math.max(0, Math.min(total, left));
-  let icons = '';
-  for (let i = 0; i < total; i++) icons += '<i class="bite' + (i < n ? ' on' : '') + '"></i>';
-  return '<span class="bites" aria-label="蛋糕 ' + n + '/' + total + '">' + icons + '</span>';
-}
-
 function portrait(who) {
   if (who === '线仔') return 'sprites/td/cowboy.png';
   if (who === '青青') return 'sprites/td/dino.png';
@@ -42,7 +35,6 @@ export function createUI(root) {
       phase: model.state?.phase,
       line: model.state?.line,
       coins: model.state?.coins,
-      bites: model.state?.bites,
       wave: model.state?.wave,
       selected: model.selected,
       banner: model.state?.banner?.text || '',
@@ -75,8 +67,7 @@ function hud(model) {
       candles(model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
-    '<div class="status">' + bites(state.bites, model.level.cakeHp) +
-      '<span>币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
+    '<div class="status"><span>币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
   );
 }
 
