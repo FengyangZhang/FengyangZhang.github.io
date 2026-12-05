@@ -278,7 +278,7 @@ test('the toddler walks around furniture and stops cleanly', () => {
   for (const cell of LEVEL1.cells) assert.equal(isBlocked(cell.x, cell.y), false);
 });
 
-test('a break counts down and skipping pays bonus coins', () => {
+test('skipping the countdown starts the wave and pays nothing', () => {
   const state = fresh();
   state.phase = 'wave';
   state.wave = 0;
@@ -292,63 +292,141 @@ test('a break counts down and skipping pays bonus coins', () => {
   assert.equal(skipBreak(state, LEVEL1), true);
   assert.equal(state.phase, 'wave');
   assert.equal(state.countdown, null);
-  assert.equal(state.coins, coins + LEVEL1.skipBonus);
+  assert.equal(state.coins, coins);
   assert.ok(state.queue.length > 0);
   assert.ok(state.queue.every((item) => item.type === 'clown'));
 });
-
-function fight(slots, hero) {
-  const state = fresh();
-  let guard = 0;
-  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 25000) {
-    if (state.phase === 'build') startWave(state, LEVEL1);
-    for (const [slot, id] of slots) {
-      if (!state.towers.some((tower) => tower.slotId === slot)) placeTower(state, LEVEL1, slot, id);
-    }
-    hero(state);
-    step(state, LEVEL1, 0.05);
-    guard += 1;
-  }
-  return state;
-}
 
 test('standing still loses the cake', () => {
   const state = play(() => {});
   assert.equal(state.phase, 'lost');
 });
 
-test('three helpers and a passive hero lose', () => {
-  const state = fight(
-    [['f', 'dino'], ['d', 'slinky'], ['l', 'cowboy']],
-    () => {},
-  );
-  assert.equal(state.phase, 'lost', 'wave ' + state.wave);
-  assert.ok(state.wave >= 2 && state.wave <= 4, 'lost on wave ' + (state.wave + 1));
+function permutations(items) {
+  if (items.length <= 1) return [items.slice()];
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    const rest = items.slice(0, i).concat(items.slice(i + 1));
+    for (const perm of permutations(rest)) out.push([items[i], ...perm]);
+  }
+  return out;
+}
+
+function affordableLoads() {
+  const types = LEVEL1.helpers.map((help) => help.id);
+  const cost = Object.fromEntries(LEVEL1.helpers.map((help) => [help.id, help.cost]));
+  const bags = [];
+  const walk = (start, bag) => {
+    if (bag.length === 3) {
+      const spent = bag.reduce((sum, id) => sum + cost[id], 0);
+      if (spent <= LEVEL1.coins) bags.push(bag.slice());
+      return;
+    }
+    for (let i = start; i < types.length; i++) {
+      bag.push(types[i]);
+      walk(i, bag);
+      bag.pop();
+    }
+  };
+  walk(0, []);
+  const unique = [];
+  for (const bag of bags) {
+    for (const perm of permutations(bag)) {
+      const key = perm.join(',');
+      if (!unique.some((item) => item.join(',') === key)) unique.push(perm);
+    }
+  }
+  return unique;
+}
+
+function slotTriples() {
+  const ids = LEVEL1.slots.map((slot) => slot.id);
+  const out = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      for (let k = j + 1; k < ids.length; k++) out.push([ids[i], ids[j], ids[k]]);
+    }
+  }
+  return out;
+}
+
+function openingResult(assign, mode) {
+  const state = createMatch(LEVEL1, { intro: false, quiet: true });
+  for (const [slot, id] of assign) {
+    if (!placeTower(state, LEVEL1, slot, id)) return { phase: 'invalid', wave: 0 };
+  }
+  const camp = pointAlong(LEVEL1.points, LEVEL1.pathLen * 0.78);
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 12000) {
+    if (state.phase === 'build') startWave(state, LEVEL1);
+    for (const tower of state.towers) upgradeTower(state, LEVEL1, tower.slotId);
+    if (mode === 'chase') {
+      let lead = null;
+      for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
+      if (lead) {
+        const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 16));
+        moveHero(state, LEVEL1, at.x, at.y + 6);
+      }
+    } else if (mode === 'camp') {
+      moveHero(state, LEVEL1, camp.x, camp.y + 8);
+    }
+    step(state, LEVEL1, 0.05);
+    guard += 1;
+  }
+  return { phase: state.phase, wave: state.wave + (state.phase === 'won' ? 0 : 1), label: assign.map(([slot, id]) => slot + id[0]).join(' ') };
+}
+
+test('every affordable three-helper opening loses', () => {
+  const loads = affordableLoads();
+  let wins = 0;
+  let best = { wave: 0, phase: 'lost', label: '' };
+  for (const slots of slotTriples()) {
+    for (const load of loads) {
+      for (const mode of ['chase', 'camp']) {
+        const result = openingResult(slots.map((slot, index) => [slot, load[index]]), mode);
+        if (result.phase === 'won') wins += 1;
+        else if (result.wave > best.wave) best = result;
+      }
+    }
+  }
+  assert.equal(wins, 0, 'a three-helper opening won');
+  assert.ok(best.wave >= 4 && best.wave <= 5, 'best loss was wave ' + best.wave + ' ' + best.label);
 });
 
-test('six helpers and an active hero win', () => {
-  const camp = pointAlong(LEVEL1.points, LEVEL1.pathLen - 70);
-  const state = fight(
-    [['f', 'dino'], ['d', 'slinky'], ['l', 'cowboy'], ['h', 'dino'], ['a', 'cowboy'], ['k', 'slinky']],
-    (current) => {
-      let lead = null;
-      for (const enemy of current.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
-      if (lead) {
-        const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 24));
-        moveHero(current, LEVEL1, at.x, at.y + 10);
-      } else {
-        moveHero(current, LEVEL1, camp.x, camp.y + 12);
-      }
-    },
-  );
-  assert.equal(state.phase, 'won', 'wave ' + state.wave + ' towers ' + state.towers.length);
-  assert.ok(state.towers.length >= 5, 'towers ' + state.towers.length);
+test('income for a fifth helper can still win', () => {
+  const plan = [
+    ['h', 'slinky'], ['k', 'dino'], ['l', 'cowboy'],
+    ['f', 'dino'], ['a', 'cowboy'], ['i', 'dino'],
+  ];
+  const state = fresh();
+  state.quiet = true;
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 16000) {
+    if (state.phase === 'build') startWave(state, LEVEL1);
+    const next = plan[state.towers.length];
+    const help = next && LEVEL1.helpers.find((item) => item.id === next[1]);
+    if (state.towers.some((tower) => tower.rank < 1) && (!help || state.coins < help.cost)) {
+      for (const tower of state.towers) upgradeTower(state, LEVEL1, tower.slotId);
+    }
+    if (next) placeTower(state, LEVEL1, next[0], next[1]);
+    for (const tower of state.towers) upgradeTower(state, LEVEL1, tower.slotId);
+    let lead = null;
+    for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
+    if (lead) {
+      const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 16));
+      moveHero(state, LEVEL1, at.x, at.y + 6);
+    }
+    step(state, LEVEL1, 0.05);
+    guard += 1;
+  }
+  assert.equal(state.phase, 'won', 'towers ' + state.towers.length);
+  assert.ok(state.towers.length >= 5 && state.towers.length <= 6, 'towers ' + state.towers.length);
 });
 
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v23/);
+  assert.match(sw, /xingzhu-escape-v24/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',
