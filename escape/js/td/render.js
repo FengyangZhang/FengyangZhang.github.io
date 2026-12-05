@@ -92,8 +92,8 @@ function drawSlot(ctx, slot, tile, selected, filled) {
 
 function blit(ctx, img, x, y, height) {
   if (!ready(img)) return;
-  const width = Math.round(img.naturalWidth * (height / img.naturalHeight));
-  ctx.drawImage(img, Math.round(x - width / 2), Math.round(y - height), width, height);
+  const width = img.naturalWidth * (height / img.naturalHeight);
+  ctx.drawImage(img, x - width / 2, y - height, width, height);
 }
 
 function drawHero(ctx, state, level, showRange) {
@@ -138,7 +138,10 @@ function drawHero(ctx, state, level, showRange) {
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
   const dh = tile * 2.2;
   const dw = dh * (24 / 50);
-  ctx.drawImage(sheet, col * 24, row * 50, 24, 50, Math.round(hero.x - dw / 2), Math.round(hero.y - dh + 2), dw, dh);
+  let lean = 0;
+  if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
+  else if (hero.toss > 0) lean = hero.facing === 'left' ? -7 : 7;
+  ctx.drawImage(sheet, col * 24, row * 50, 24, 50, hero.x - dw / 2 + lean, hero.y - dh + 2, dw, dh);
 }
 
 function hpBar(ctx, x, y, hp, max, width) {
@@ -199,8 +202,7 @@ export function drawWorld(ctx, view, level, state, selectedId) {
         ctx.setLineDash([]);
       }
     }
-    const stand = level.tile * 1.8;
-    blit(ctx, sheets[tower.helperId], slot.x, slot.y + level.tile * 0.45, stand);
+    drawHelper(ctx, state, tower, slot, help, level);
     if (tower.rank) drawStar(ctx, slot.x + 8, slot.y - 16, 3, '#ffe08a');
   }
 
@@ -213,7 +215,7 @@ export function drawWorld(ctx, view, level, state, selectedId) {
 
   const actors = state.enemies.map((enemy) => {
     const at = pointAlong(level.points, enemy.dist);
-    return { y: at.y, draw: () => drawEnemy(ctx, enemy, at, level.tile) };
+    return { y: at.y, draw: () => drawEnemy(ctx, enemy, at, level.tile, state.time) };
   });
   actors.push({
     y: state.hero.y,
@@ -227,22 +229,27 @@ export function drawWorld(ctx, view, level, state, selectedId) {
   for (const actor of actors) actor.draw();
 
   for (const shot of state.shots) {
+    const hop = shot.kind === 'block' ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26 : 0;
+    const sy = shot.y - hop;
     if (shot.kind === 'lasso') {
       ctx.strokeStyle = '#c47a32';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(shot.ox, shot.oy);
-      ctx.quadraticCurveTo((shot.ox + shot.x) / 2, (shot.oy + shot.y) / 2 - 10, shot.x, shot.y);
+      ctx.quadraticCurveTo((shot.ox + shot.x) / 2, (shot.oy + sy) / 2 - 12, shot.x, sy);
       ctx.stroke();
       ctx.strokeStyle = '#f0d090';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(shot.x, shot.y, 4, 0, Math.PI * 2);
+      ctx.ellipse(shot.x, sy, 7, 4, state.time * 6, 0, Math.PI * 2);
       ctx.stroke();
     } else if (shot.kind === 'block') {
       ctx.fillStyle = '#2a1c14';
-      ctx.fillRect(shot.x - 4, shot.y - 4, 8, 8);
+      ctx.fillRect(shot.x - 5, sy - 5, 10, 10);
       ctx.fillStyle = '#f5c20e';
-      ctx.fillRect(shot.x - 3, shot.y - 3, 6, 6);
+      ctx.fillRect(shot.x - 3, sy - 3, 6, 6);
+      ctx.fillStyle = '#fff6c0';
+      ctx.fillRect(shot.x - 1, sy - 4, 2, 2);
     } else {
       ctx.fillStyle = '#fff6d0';
       ctx.fillRect(shot.x - 2, shot.y - 2, 4, 4);
@@ -394,20 +401,67 @@ function drawCandle(ctx, x, y, color, power, time, index) {
   }
 }
 
-function drawEnemy(ctx, enemy, at, tile) {
+function drawHelper(ctx, state, tower, slot, help, level) {
+  const img = sheets[tower.helperId];
+  const pose = tower.pose || 0;
+  const height = level.tile * 1.8;
+  const footX = slot.x;
+  const footY = slot.y + level.tile * 0.45;
+  ctx.save();
+  ctx.translate(footX, footY);
+  if (help.kind === 'lasso' && pose > 0) {
+    const swing = Math.sin((1 - pose / 0.34) * Math.PI);
+    ctx.rotate(swing * 0.45);
+    ctx.translate(-8 * swing, -3);
+  } else if (help.kind === 'roar' && pose > 0) {
+    const open = Math.sin((1 - pose / 0.36) * Math.PI);
+    ctx.scale(1 + open * 0.35, 1 - open * 0.08);
+  } else if (help.kind === 'slow') {
+    const stretch = 1 + Math.sin(state.time * 8 + slot.x) * 0.12;
+    const pounce = pose > 0 ? Math.sin((1 - pose / 0.32) * Math.PI) * 10 : 0;
+    ctx.translate(0, -pounce);
+    ctx.scale(stretch, 1 / stretch);
+  }
+  if (ready(img)) {
+    const width = img.naturalWidth * (height / img.naturalHeight);
+    ctx.drawImage(img, -width / 2, -height, width, height);
+  }
+  ctx.restore();
+  if (help.kind === 'roar' && pose > 0.12) {
+    ctx.fillStyle = '#f4f0e4';
+    ctx.fillRect(slot.x - 3, slot.y - height * 0.45, 3, 3);
+    ctx.fillRect(slot.x + 2, slot.y - height * 0.45, 3, 3);
+  }
+}
+
+function drawEnemy(ctx, enemy, at, tile, time) {
   const img = sheets[enemy.type];
   const height = enemy.boss ? tile * 3.2 : tile * 1.8;
   const foot = at.y + tile * 0.42;
   blit(ctx, img, at.x, foot, height);
+  if (enemy.slow < 0.95) {
+    ctx.fillStyle = 'rgba(90, 150, 230, 0.38)';
+    ctx.fillRect(at.x - height * 0.35, foot - height, height * 0.7, height);
+  }
   if (enemy.flash > 0) {
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(at.x - height / 2, at.y + tile * 0.42 - height, height, height);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillRect(at.x - height * 0.28, foot - height * 0.72, height * 0.56, height * 0.18);
+  }
+  if (enemy.stun > 0 || enemy.rope > 0) {
+    ctx.strokeStyle = '#e7c48a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(at.x, foot - height * 0.45, height * 0.32, height * 0.22, 0.4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fff3a0';
+    ctx.fillRect(at.x - 6 + Math.cos(time * 10) * 8, foot - height - 2, 2, 2);
+    ctx.fillRect(at.x + 4 + Math.sin(time * 10) * 6, foot - height + 1, 2, 2);
   }
   if (!ready(img)) {
     ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#c04030';
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
-  hpBar(ctx, at.x, at.y + tile * 0.42 - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
+  hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
 }
 
 export function fitMap(viewW, viewH, level, top, bottom) {

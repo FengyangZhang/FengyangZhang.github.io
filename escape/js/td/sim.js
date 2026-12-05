@@ -46,39 +46,39 @@ export function cakeStage(bites, hp) {
   return 3;
 }
 
-function biteCake(state, level, bites) {
-  const before = state.bites;
-  state.bites = Math.max(0, state.bites - bites);
-  const taken = before - state.bites;
-  for (let n = 0; n < taken; n++) {
-    pushFx(state, { kind: 'chomp', x: level.cake.x + 6, y: level.cake.y - 18, life: 0.38 });
-    for (let i = 0; i < 6; i++) {
-      pushFx(state, {
-        kind: 'crumb',
-        x: level.cake.x + (Math.random() * 18 - 9),
-        y: level.cake.y - 14,
-        vx: Math.random() * 36 - 18,
-        vy: -18 - Math.random() * 28,
-        life: 0.55 + Math.random() * 0.25,
-        color: i % 2 ? '#f0c2b0' : '#e2b15c',
-      });
-    }
+function biteCake(state, level) {
+  if (state.phase === 'lost') return;
+  state.bites = Math.max(0, level.cakeHp - 1);
+  pushFx(state, { kind: 'chomp', x: level.cake.x + 6, y: level.cake.y - 18, life: 0.45 });
+  for (let i = 0; i < 8; i++) {
+    pushFx(state, {
+      kind: 'crumb',
+      x: level.cake.x + (Math.random() * 18 - 9),
+      y: level.cake.y - 14,
+      vx: Math.random() * 40 - 20,
+      vy: -18 - Math.random() * 30,
+      life: 0.55 + Math.random() * 0.25,
+      color: i % 2 ? '#f0c2b0' : '#e2b15c',
+    });
   }
-  state.shake = 0.45;
-  state.banner = { text: '啊，咬了一口！', life: 1.1 };
+  state.shake = 0.35;
+  state.phase = 'lost';
   state.events.push({ type: 'chomp' });
-  if (state.bites <= 0) state.phase = 'lost';
 }
 
 export function hurt(state, level, enemy, amount, stun = 0) {
-  if (amount > 0) {
+    if (amount > 0) {
     enemy.hp -= amount;
-    enemy.flash = 0.14;
+    enemy.flash = 0.08;
     const at = enemyPos(level, enemy);
-    pushFx(state, { kind: 'num', x: at.x, y: at.y - 16, text: String(amount), life: 0.65 });
+    pushFx(state, { kind: 'num', x: at.x, y: at.y - 16, text: String(amount), life: 0.45 });
+    pushFx(state, { kind: 'puff', x: at.x, y: at.y - 8, life: 0.22 });
     state.events.push({ type: 'hit' });
   }
-  if (stun > 0) enemy.stun = Math.max(enemy.stun, stun);
+  if (stun > 0) {
+    enemy.stun = Math.max(enemy.stun, stun);
+    enemy.rope = Math.max(enemy.rope || 0, stun);
+  }
 }
 
 function spawnEnemy(state, level, type, dist) {
@@ -91,6 +91,7 @@ function spawnEnemy(state, level, type, dist) {
     max: def.hp,
     flash: 0,
     stun: 0,
+    rope: 0,
     slow: 1,
     skill: def.period || 0,
     boss: !!def.boss,
@@ -122,6 +123,8 @@ export function createMatch(level, opts = {}) {
       path: null,
       facing: 'down',
       cool: 0,
+      wind: 0,
+      toss: 0,
     },
     towers: [],
     enemies: [],
@@ -370,7 +373,8 @@ function collectDrops(state) {
   state.drops = drops;
 }
 
-function fire(state, x, y, target, speed, damage, stun, kind) {
+function fire(state, level, x, y, target, speed, damage, stun, kind) {
+  const at = enemyPos(level, target);
   state.shots.push({
     x,
     y,
@@ -381,7 +385,9 @@ function fire(state, x, y, target, speed, damage, stun, kind) {
     damage,
     stun,
     kind,
-    life: 1.4,
+    life: 1.6,
+    span: Math.max(36, hypot(x, y, at.x, at.y)),
+    flown: 0,
   });
 }
 
@@ -404,6 +410,8 @@ export function step(state, level, dt) {
   state.fx = state.fx.filter((fx) => fx.life > 0);
   walkHero(state, level, dt);
   collectDrops(state);
+  const heroEarly = state.hero;
+  if (heroEarly.toss > 0) heroEarly.toss = Math.max(0, heroEarly.toss - dt);
 
   if (state.phase === 'build' && state.countdown != null) {
     state.countdown -= dt;
@@ -420,13 +428,13 @@ export function step(state, level, dt) {
   for (const enemy of state.enemies) {
     enemy.flash = Math.max(0, enemy.flash - dt);
     enemy.stun = Math.max(0, enemy.stun - dt);
+    enemy.rope = Math.max(0, (enemy.rope || 0) - dt);
     enemy.slow = 1;
     if (!enemy.boss) continue;
     const def = level.enemies[enemy.type];
     enemy.skill -= dt;
     if (enemy.skill > 0) continue;
     enemy.skill = def.period;
-    enemy.stun = Math.max(enemy.stun, def.pause);
     const here = enemyPos(level, enemy);
     const allies = state.enemies.filter((other) => {
       if (other === enemy || other.boss) return false;
@@ -447,10 +455,19 @@ export function step(state, level, dt) {
     const slot = level.slots.find((item) => item.id === tower.slotId);
     if (!stats || !slot) continue;
     tower.cool -= dt;
+    tower.pose = Math.max(0, (tower.pose || 0) - dt);
     if (stats.kind === 'slow') {
+      let caught = false;
       for (const enemy of state.enemies) {
         const at = enemyPos(level, enemy);
-        if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) enemy.slow = Math.min(enemy.slow, stats.slow);
+        if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) {
+          enemy.slow = Math.min(enemy.slow, stats.slow);
+          caught = true;
+        }
+      }
+      if (caught && tower.cool <= 0) {
+        tower.pose = 0.32;
+        tower.cool = 0.7;
       }
       continue;
     }
@@ -466,6 +483,7 @@ export function step(state, level, dt) {
       }
       if (hit) {
         tower.cool = stats.cooldown;
+        tower.pose = 0.36;
         pushFx(state, { kind: 'roar', x: slot.x, y: slot.y, r: stats.range, life: 0.35 });
         state.events.push({ type: 'roar' });
       }
@@ -473,17 +491,30 @@ export function step(state, level, dt) {
     }
     const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
     if (!target) continue;
-    fire(state, slot.x, slot.y - 8, target, stats.shotSpeed, stats.damage, stats.stun || 0, stats.kind);
+    fire(state, level, slot.x, slot.y - 8, target, stats.shotSpeed, stats.damage, stats.stun || 0, stats.kind);
     tower.cool = stats.cooldown;
+    tower.pose = 0.34;
   }
 
   const hero = state.hero;
   hero.cool -= dt;
-  if (hero.cool <= 0) {
+  if (hero.wind > 0 && hero.cool <= 0) {
+    hero.wind -= dt;
+    if (hero.wind <= 0) {
+      const aimed = state.enemies.find((enemy) => enemy.id === hero.aim);
+      const target = aimed || nearestEnemy(level, state, hero.x, hero.y, level.hero.range);
+      if (target) {
+        fire(state, level, hero.x, hero.y - 16, target, level.hero.shotSpeed, level.hero.damage, 0, 'block');
+        hero.wind = 0;
+        hero.toss = 0.16;
+        hero.cool = level.hero.cooldown;
+      }
+    }
+  } else if (hero.cool <= 0 && hero.wind <= 0) {
     const target = nearestEnemy(level, state, hero.x, hero.y, level.hero.range);
     if (target) {
-      fire(state, hero.x, hero.y - 16, target, level.hero.shotSpeed, level.hero.damage, 0, 'block');
-      hero.cool = level.hero.cooldown;
+      hero.wind = 0.18;
+      hero.aim = target.id;
     }
   }
 
@@ -495,6 +526,7 @@ export function step(state, level, dt) {
     const at = enemyPos(level, target);
     const dist = hypot(shot.x, shot.y, at.x, at.y);
     const stepDist = shot.speed * dt;
+    shot.flown = (shot.flown || 0) + stepDist;
     if (dist <= Math.max(8, stepDist)) {
       hurt(state, level, target, shot.damage, shot.stun);
       continue;
@@ -519,7 +551,7 @@ export function step(state, level, dt) {
       continue;
     }
     if (enemy.dist >= level.pathLen) {
-      biteCake(state, level, def.steal || 1);
+      biteCake(state, level);
       continue;
     }
     alive.push(enemy);
