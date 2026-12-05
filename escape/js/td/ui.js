@@ -104,7 +104,7 @@ function dock(model, state, level) {
   }
   let go;
   if (state.phase === 'build' && state.countdown != null) {
-    go = '<button class="btn go" data-act="wave">现在就开始 +' + level.skipBonus + '</button>';
+    go = '<button class="btn go" data-act="wave">现在开始</button>';
   } else if (state.phase === 'build') {
     go = '<button class="btn go" data-act="wave">开始这一波</button>';
   } else {

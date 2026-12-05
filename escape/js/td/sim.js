@@ -32,6 +32,7 @@ function nearestEnemy(level, state, x, y, range) {
 }
 
 function pushFx(state, fx) {
+  if (state.quiet) return;
   state.fx.push(fx);
   if (state.fx.length > 64) state.fx.shift();
 }
@@ -138,6 +139,7 @@ export function createMatch(level, opts = {}) {
     time: 0,
     uid: 1,
     rewarded: false,
+    quiet: !!opts.quiet,
   };
 }
 
@@ -168,8 +170,6 @@ export function startWave(state, level) {
 
 export function skipBreak(state, level) {
   if (state.phase !== 'build' || state.countdown == null) return false;
-  state.coins += level.skipBonus || 0;
-  state.events.push({ type: 'coin' });
   return startWave(state, level);
 }
 
