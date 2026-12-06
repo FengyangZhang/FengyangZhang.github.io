@@ -181,26 +181,89 @@ html, body {
 .helpers { display: flex; gap: 8px; }
 .helper {
   flex: 1;
-  pointer-events: auto;
+  position: relative;
+  display: flex;
+  min-height: 88px;
   border: 3px solid var(--line);
   background: #fff6e4;
-  color: var(--ink);
+}
+.helper.armed { background: #ffe7b0; }
+.helper[data-poor="1"] { opacity: 0.45; }
+.helper-main, .helper-info, .preview-enemy {
+  pointer-events: auto;
   font: inherit;
-  min-height: 72px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+}
+.helper-main {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
+  padding: 4px 2px 6px;
 }
-.helper img {
+.helper-main em {
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #6b4228;
+}
+.helper-info {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line);
+  background: #fff6e4;
+}
+.helper img, .preview-enemy img, .popover img, .toast.enemy img {
   width: 36px;
   height: 36px;
   object-fit: contain;
   image-rendering: pixelated;
 }
 .helper span { color: #8a5a32; }
-.helper:disabled { opacity: 0.4; }
+.helper-main:disabled { opacity: 0.4; }
+.toast {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(var(--hud-bottom, 96px) + 8px);
+  z-index: 4;
+  background: var(--panel);
+  border: 3px solid var(--line);
+  padding: 8px 10px;
+  text-align: center;
+}
+.toast.enemy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.toast.enemy p, .popover p { margin: 0; line-height: 1.35; }
+.popover {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--dock-reserve, 180px) + 8px);
+  z-index: 6;
+  background: #fff6e4;
+  border: 3px solid var(--line);
+  padding: 8px 10px;
+  text-align: center;
+}
+.popover .btn { min-height: 32px; margin-top: 6px; font-size: 14px; }
+.preview-enemy {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.preview-enemy img { width: 22px; height: 22px; }
 .pick { display: flex; gap: 8px; align-items: center; }
 .pick b { flex: 1; }
 .go { width: 100%; }

@@ -151,7 +151,7 @@ function hpBar(ctx, x, y, hp, max, width) {
   ctx.fillRect(x - width / 2, y, width * Math.max(0, hp / max), 3);
 }
 
-export function drawWorld(ctx, view, level, state, selectedId) {
+export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   const { scale, ox, oy } = view;
   const dpr = view.dpr || 1;
   const wobble = state.shake > 0 ? Math.round(Math.sin(state.time * 48) * 3) : 0;
@@ -180,6 +180,7 @@ export function drawWorld(ctx, view, level, state, selectedId) {
 
   const filled = new Set(state.towers.map((tower) => tower.slotId));
   for (const slot of level.slots) drawSlot(ctx, slot, level.tile, slot.id === selectedId, filled.has(slot.id));
+  drawPlacementRange(ctx, level, state, selectedId, armedId);
 
   for (const tower of state.towers) {
     const slot = level.slots.find((item) => item.id === tower.slotId);
@@ -399,6 +400,22 @@ function drawCandle(ctx, x, y, color, power, time, index) {
     ctx.fillStyle = '#fff6c0';
     ctx.fillRect(x + spark * 3, tip - 2, 2, 2);
   }
+}
+
+function drawPlacementRange(ctx, level, state, selectedId, armedId) {
+  const slot = level.slots.find((item) => item.id === selectedId);
+  if (!slot) return;
+  const tower = state.towers.find((item) => item.slotId === selectedId);
+  const help = level.helpers.find((item) => item.id === (tower ? tower.helperId : armedId));
+  if (!help) return;
+  const range = tower?.rank && help.up?.range ? help.up.range : help.range;
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = 'rgba(255, 220, 120, 0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(slot.x, slot.y, range, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function drawHelper(ctx, state, tower, slot, help, level) {

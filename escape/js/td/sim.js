@@ -98,6 +98,10 @@ function spawnEnemy(state, level, type, dist) {
     boss: !!def.boss,
   };
   state.enemies.push(enemy);
+  if (!state.met[type]) {
+    state.met[type] = true;
+    state.enemyTip = { type, life: 3.6 };
+  }
   if (def.boss && level.bossLine) {
     state.banner = { text: level.bossLine, life: 2.4 };
   }
@@ -140,12 +144,16 @@ export function createMatch(level, opts = {}) {
     uid: 1,
     rewarded: false,
     quiet: !!opts.quiet,
+    met: {},
+    enemyTip: null,
+    guide: showIntro ? null : { life: 6.5 },
   };
 }
 
 export function dismissIntro(state) {
   if (state.phase !== 'intro') return;
   state.phase = 'build';
+  state.guide = { life: 6.5 };
 }
 
 export function startWave(state, level) {
@@ -397,6 +405,14 @@ export function step(state, level, dt) {
   if (state.banner) {
     state.banner.life -= dt;
     if (state.banner.life <= 0) state.banner = null;
+  }
+  if (state.guide) {
+    state.guide.life -= dt;
+    if (state.guide.life <= 0) state.guide = null;
+  }
+  if (state.enemyTip) {
+    state.enemyTip.life -= dt;
+    if (state.enemyTip.life <= 0) state.enemyTip = null;
   }
   state.shake = Math.max(0, state.shake - dt);
   for (const fx of state.fx) {

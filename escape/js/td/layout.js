@@ -19,22 +19,35 @@ export const WAYPOINTS = [
   { x: 7, y: 22 },
 ];
 
-/** Bends where one tower can see two lanes. */
+/**
+ * Stands in even rows beside the corridors.
+ * a, f, h, i, k, l stay on the bends the five-helper plan uses.
+ */
 export const SLOTS = [
+  { id: 'g', x: 8, y: 8 },
+  { id: 'b', x: 10, y: 8 },
+  { id: 'r', x: 6, y: 10 },
+  { id: 'c', x: 8, y: 10 },
+  { id: 'd', x: 10, y: 10 },
+  { id: 'e', x: 3, y: 12 },
+  { id: 'v', x: 6, y: 12 },
   { id: 'a', x: 8, y: 12 },
-  { id: 'b', x: 6, y: 12 },
-  { id: 'c', x: 7, y: 13 },
-  { id: 'd', x: 8, y: 15 },
-  { id: 'e', x: 10, y: 15 },
-  { id: 'f', x: 7, y: 16 },
-  { id: 'g', x: 11, y: 16 },
+  { id: 'n', x: 3, y: 14 },
+  { id: 'o', x: 10, y: 13 },
+  { id: 'p', x: 12, y: 13 },
+  { id: 'q', x: 14, y: 14 },
+  { id: 'f', x: 8, y: 16 },
+  { id: 'w', x: 10, y: 15 },
+  { id: 's', x: 12, y: 15 },
+  { id: 't', x: 14, y: 16 },
   { id: 'h', x: 7, y: 18 },
   { id: 'i', x: 9, y: 18 },
-  { id: 'j', x: 10, y: 18 },
+  { id: 'y', x: 12, y: 18 },
+  { id: 'z', x: 4, y: 20 },
   { id: 'k', x: 8, y: 19 },
+  { id: 'j', x: 6, y: 21 },
   { id: 'l', x: 8, y: 21 },
   { id: 'm', x: 10, y: 21 },
-  { id: 'n', x: 11, y: 12 },
 ];
 
 export function countTurns(waypoints) {
