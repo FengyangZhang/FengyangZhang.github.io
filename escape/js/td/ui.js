@@ -42,6 +42,9 @@ export function createUI(root) {
       sound: model.sound,
       progress: model.progress.candles.length,
       boss: model.boss ? Math.round(model.boss.hp) : 0,
+      info: model.info ? model.info.kind + model.info.id : '',
+      enemyTip: model.state?.enemyTip?.type || '',
+      guide: model.state?.guide ? 1 : 0,
     });
     if (next === key) return;
     key = next;
@@ -55,7 +58,21 @@ function view(model) {
   if (model.screen === 'title') return title(model);
   const state = model.state;
   const level = model.level;
-  return hud(model) + banner(state) + bossBar(model) + dock(model, state, level) + overlay(model, state);
+  return hud(model) + banner(state) + guide(state) + enemyToast(level, state) + bossBar(model) + dock(model, state, level) + infoCard(model) + overlay(model, state);
+}
+
+function guide(state) {
+  if (!state.guide || state.enemyTip) return '';
+  return '<div class="toast guide">点地板让她走过去，她会自己扔积木<br>点木头台子放帮手</div>';
+}
+
+function enemyToast(level, state) {
+  const tip = state.enemyTip;
+  if (!tip) return '';
+  const enemy = level.enemies[tip.type];
+  if (!enemy) return '';
+  return '<div class="toast enemy"><img src="sprites/td/' + tip.type + '.png" alt=""><div><b>' +
+    esc(enemy.name) + '</b><p>' + esc(enemy.trait) + '</p></div></div>';
 }
 
 function hud(model) {
@@ -96,9 +113,13 @@ function dock(model, state, level) {
       '<button class="btn ghost" data-act="sell">卖掉</button></div>';
   } else {
     body = '<div class="helpers">' + level.helpers.map((help) => (
-      '<button class="helper" data-act="place" data-id="' + help.id + '"' + (state.coins < help.cost ? ' disabled' : '') + '>' +
-        '<img src="sprites/td/' + help.id + '.png" alt="">' +
-        '<b>' + esc(help.name) + '</b><span>' + help.cost + '</span></button>'
+      '<div class="helper' + (model.armed === help.id ? ' armed' : '') + '"' + (state.coins < help.cost ? ' data-poor="1"' : '') + '>' +
+        '<button class="helper-main" data-act="place" data-id="' + help.id + '"' + (state.coins < help.cost ? ' disabled' : '') + '>' +
+          '<img src="sprites/td/' + help.id + '.png" alt="">' +
+          '<b>' + esc(help.name) + '</b><span>' + help.cost + '</span>' +
+          '<em>' + esc(help.blurb) + '</em></button>' +
+        '<button class="helper-info" data-act="info" data-kind="helper" data-id="' + help.id + '" aria-label="' + esc(help.name) + '的本事">?</button>' +
+      '</div>'
     )).join('') + '</div>';
     if (!slot) body = '<p class="hint">点木头台子</p>' + body;
   }
@@ -122,8 +143,34 @@ function wavePreview(level, state) {
     for (let i = 0; i < group.count && icons.length < 8; i++) icons.push(group.type);
   }
   const label = state.countdown == null ? '下一波' : '下一波 ' + Math.ceil(state.countdown) + ' 秒';
-  return '<div class="preview"><b>' + label + '</b>' +
-    icons.map((type) => '<img src="sprites/td/' + type + '.png" alt="">').join('') + '</div>';
+  const seen = [];
+  const buttons = [];
+  for (const type of icons) {
+    if (seen.includes(type)) continue;
+    seen.push(type);
+    const enemy = level.enemies[type];
+    buttons.push('<button class="preview-enemy" data-act="info" data-kind="enemy" data-id="' + type + '" aria-label="' + esc(enemy.name) + '">' +
+      '<img src="sprites/td/' + type + '.png" alt=""></button>');
+  }
+  return '<div class="preview"><b>' + label + '</b>' + buttons.join('') + '</div>';
+}
+
+function infoCard(model) {
+  const info = model.info;
+  if (!info || !model.level) return '';
+  if (info.kind === 'helper') {
+    const help = model.level.helpers.find((item) => item.id === info.id);
+    if (!help) return '';
+    return '<div class="popover"><b>' + esc(help.name) + '</b><p>' + esc(help.blurb) + '</p>' +
+      '<p>能罩住旁边这一圈</p>' +
+      '<p>变强后：' + esc(help.upgradeText) + '</p>' +
+      '<button class="btn ghost" data-act="close-info">知道了</button></div>';
+  }
+  const enemy = model.level.enemies[info.id];
+  if (!enemy) return '';
+  return '<div class="popover"><img src="sprites/td/' + info.id + '.png" alt=""><b>' + esc(enemy.name) + '</b>' +
+    '<p>' + esc(enemy.trait) + '</p>' +
+    '<button class="btn ghost" data-act="close-info">知道了</button></div>';
 }
 
 function overlay(model, state) {

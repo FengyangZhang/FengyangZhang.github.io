@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 
 import {
   SLOTS,
@@ -48,13 +50,20 @@ test('level 1 path winds and slots sit off it', () => {
   assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2']);
   assert.equal(getLevel('age4'), null);
   assert.ok(countTurns(WAYPOINTS) >= 8);
-  assert.ok(SLOTS.length >= 12 && SLOTS.length <= 14);
+  assert.ok(SLOTS.length >= 20 && SLOTS.length <= 26);
   const cells = tracePath(WAYPOINTS);
   assert.deepEqual(cells, LEVEL1.cells);
   const keys = new Set(cells.map((cell) => cell.x + ',' + cell.y));
   for (const slot of SLOTS) assert.equal(keys.has(slot.x + ',' + slot.y), false, slot.id);
   assert.equal(LEVEL1.helpers.length, 3);
   assert.deepEqual(LEVEL1.helpers.map((help) => help.id), ['cowboy', 'dino', 'slinky']);
+  assert.deepEqual(LEVEL1.helpers.map((help) => help.blurb), [
+    '套索定住一只玩具',
+    '大吼一声，震伤一片',
+    '弹簧缠住，让玩具变慢',
+  ]);
+  assert.equal(LEVEL1.enemies.crab.trait, '跑得飞快');
+  assert.equal(LEVEL1.enemies.bear.trait, '会给同伴回血，还会叫螃蟹来帮忙');
   assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'crab', 'soldier']);
   assert.equal(LEVEL1.waves.length, 5);
   assert.equal(LEVEL1.waves[4].boss, true);
@@ -350,46 +359,28 @@ function slotTriples() {
   return out;
 }
 
-function openingResult(assign, mode) {
-  const state = createMatch(LEVEL1, { intro: false, quiet: true });
-  for (const [slot, id] of assign) {
-    if (!placeTower(state, LEVEL1, slot, id)) return { phase: 'invalid', wave: 0 };
-  }
-  const camp = pointAlong(LEVEL1.points, LEVEL1.pathLen * 0.78);
-  let guard = 0;
-  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 12000) {
-    if (state.phase === 'build') startWave(state, LEVEL1);
-    for (const tower of state.towers) upgradeTower(state, LEVEL1, tower.slotId);
-    if (mode === 'chase') {
-      let lead = null;
-      for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
-      if (lead) {
-        const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 16));
-        moveHero(state, LEVEL1, at.x, at.y + 6);
-      }
-    } else if (mode === 'camp') {
-      moveHero(state, LEVEL1, camp.x, camp.y + 8);
-    }
-    step(state, LEVEL1, 0.05);
-    guard += 1;
-  }
-  return { phase: state.phase, wave: state.wave + (state.phase === 'won' ? 0 : 1), label: assign.map(([slot, id]) => slot + id[0]).join(' ') };
-}
-
-test('every affordable three-helper opening loses', () => {
+test('every affordable three-helper opening loses', async () => {
   const loads = affordableLoads();
+  const jobs = [];
+  for (const slots of slotTriples()) {
+    for (const load of loads) jobs.push({ slots, load });
+  }
+  const workers = Math.min(4, os.availableParallelism?.() || 4);
+  const chunks = Array.from({ length: workers }, () => []);
+  jobs.forEach((job, index) => chunks[index % workers].push(job));
+  const workerUrl = new URL('./opening-worker.mjs', import.meta.url);
+  const parts = await Promise.all(chunks.map((chunk) => new Promise((resolve, reject) => {
+    const worker = new Worker(workerUrl, { workerData: { jobs: chunk } });
+    worker.on('message', resolve);
+    worker.on('error', reject);
+  })));
   let wins = 0;
   let best = { wave: 0, phase: 'lost', label: '' };
-  for (const slots of slotTriples()) {
-    for (const load of loads) {
-      for (const mode of ['chase', 'camp']) {
-        const result = openingResult(slots.map((slot, index) => [slot, load[index]]), mode);
-        if (result.phase === 'won') wins += 1;
-        else if (result.wave > best.wave) best = result;
-      }
-    }
+  for (const part of parts) {
+    wins += part.wins;
+    if (part.best.wave > best.wave || part.best.phase === 'won') best = part.best;
   }
-  assert.equal(wins, 0, 'a three-helper opening won');
+  assert.equal(wins, 0, 'a three-helper opening won ' + best.label);
   assert.ok(best.wave >= 4 && best.wave <= 5, 'best loss was wave ' + best.wave + ' ' + best.label);
 });
 
@@ -426,7 +417,7 @@ test('income for a fifth helper can still win', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v24/);
+  assert.match(sw, /xingzhu-escape-v25/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',

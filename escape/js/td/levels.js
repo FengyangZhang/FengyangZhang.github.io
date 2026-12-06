@@ -19,11 +19,12 @@ const cells = tracePath(WAYPOINTS);
 const points = pathPoints(cells);
 
 const enemies = {
-  crab: { name: '发条螃蟹', hp: 90, speed: 104, steal: 1, coins: 4, r: 10 },
-  clown: { name: '八音盒小丑', hp: 420, speed: 34, steal: 1, coins: 9, r: 13 },
-  soldier: { name: '黑兵', hp: 210, speed: 72, steal: 1, coins: 5, r: 10 },
+  crab: { name: '发条螃蟹', trait: '跑得飞快', hp: 90, speed: 104, steal: 1, coins: 4, r: 10 },
+  clown: { name: '八音盒小丑', trait: '又慢又抗打', hp: 420, speed: 34, steal: 1, coins: 9, r: 13 },
+  soldier: { name: '黑兵', trait: '成群结队', hp: 210, speed: 72, steal: 1, coins: 5, r: 10 },
   bear: {
     name: '草莓熊',
+    trait: '会给同伴回血，还会叫螃蟹来帮忙',
     hp: 6000,
     speed: 34,
     steal: 1,
@@ -59,6 +60,8 @@ export const LEVEL1 = {
     {
       id: 'cowboy',
       name: '线仔',
+      blurb: '套索定住一只玩具',
+      upgradeText: '套得更久，打得更疼',
       kind: 'lasso',
       cost: 50,
       upgradeCost: 35,
@@ -72,6 +75,8 @@ export const LEVEL1 = {
     {
       id: 'dino',
       name: '青青',
+      blurb: '大吼一声，震伤一片',
+      upgradeText: '吼得更响，伤得更重',
       kind: 'roar',
       cost: 55,
       upgradeCost: 40,
@@ -83,6 +88,8 @@ export const LEVEL1 = {
     {
       id: 'slinky',
       name: '圈圈',
+      blurb: '弹簧缠住，让玩具变慢',
+      upgradeText: '缠得更紧，罩得更远',
       kind: 'slow',
       cost: 45,
       upgradeCost: 30,

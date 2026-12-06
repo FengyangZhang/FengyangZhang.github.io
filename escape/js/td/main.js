@@ -12,6 +12,7 @@ function litAtStart(progress, level) {
     return at >= 0 && at < idx;
   }).length;
 }
+import { pointAlong } from './layout.js';
 import { grantCandle, loadProgress, saveProgress } from './progress.js';
 import { drawWorld, fitMap, loadArt, screenToMap } from './render.js';
 import {
@@ -41,7 +42,10 @@ let progress = loadProgress(localStorage);
 let level = null;
 let state = null;
 let selected = null;
+let armed = null;
+let info = null;
 let pointer = null;
+let suppressPlace = false;
 let mapView = { scale: 1, ox: 0, oy: 0 };
 
 function resize() {
@@ -71,6 +75,8 @@ function refresh() {
     level,
     progress,
     selected,
+    armed,
+    info,
     sound: soundOn(),
     boss: boss(),
   });
@@ -80,6 +86,8 @@ function beginLevel() {
   level = getLevel('age2');
   state = createMatch(level, { lit: litAtStart(progress, level) });
   selected = null;
+  armed = null;
+  info = null;
   screen = 'play';
   refresh();
 }
@@ -120,11 +128,24 @@ app.addEventListener('click', (event) => {
     if (state.line < level.intro.length - 1) state.line += 1;
     else dismissIntro(state);
   } else if (act === 'wave') {
+    armed = null;
     if (state.countdown != null) skipBreak(state, level);
     else startWave(state, level);
   } else if (act === 'place') {
-    if (!selected) state.banner = { text: '先点一个台子', life: 1.1 };
-    else placeTower(state, level, selected, el.dataset.id);
+    armed = el.dataset.id;
+    if (suppressPlace) {
+      suppressPlace = false;
+    } else if (!selected || selected === 'hero') {
+      state.banner = { text: '先点一个台子', life: 1.1 };
+    } else {
+      placeTower(state, level, selected, el.dataset.id);
+      info = null;
+    }
+  } else if (act === 'info') {
+    info = { kind: el.dataset.kind, id: el.dataset.id };
+    if (el.dataset.kind === 'helper') armed = el.dataset.id;
+  } else if (act === 'close-info') {
+    info = null;
   } else if (act === 'upgrade') {
     upgradeTower(state, level, selected);
   } else if (act === 'sell') {
@@ -134,6 +155,8 @@ app.addEventListener('click', (event) => {
     const keepIntro = false;
     state = createMatch(level, { intro: keepIntro, lit: litAtStart(progress, level) });
     selected = null;
+    armed = null;
+    info = null;
   } else if (act === 'title') {
     screen = 'title';
     state = null;
@@ -141,6 +164,20 @@ app.addEventListener('click', (event) => {
   }
   refresh();
 });
+
+function pickEnemy(map) {
+  let best = null;
+  let bestD = 22;
+  for (const enemy of state.enemies) {
+    const at = pointAlong(level.points, enemy.dist);
+    const dist = Math.hypot(at.x - map.x, at.y - map.y);
+    if (dist < bestD) {
+      best = enemy;
+      bestD = dist;
+    }
+  }
+  return best;
+}
 
 function pickSlot(map) {
   let best = null;
@@ -161,8 +198,14 @@ canvas.addEventListener('pointerdown', (event) => {
   const rect = canvas.getBoundingClientRect();
   const map = screenToMap(event.clientX - rect.left, event.clientY - rect.top, mapView);
   const slot = pickSlot(map);
+  const foe = pickEnemy(map);
   const onHero = Math.hypot(map.x - state.hero.x, map.y - state.hero.y) < 16;
-  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, slot: !!slot, hero: onHero, map };
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, slot: !!slot, hero: onHero, map, inspect: !!(foe && !slot) };
+  if (foe && !slot) {
+    info = { kind: 'enemy', id: foe.type };
+    refresh();
+    return;
+  }
   if (onHero && !slot) selected = 'hero';
   if (!slot) moveHero(state, level, map.x, map.y);
 });
@@ -181,9 +224,42 @@ canvas.addEventListener('pointerup', (event) => {
   const dragged = dx * dx + dy * dy > 36;
   if (pointer.slot && !dragged) {
     selected = pickSlot(pointer.map)?.id || null;
+    const tower = state.towers.find((item) => item.slotId === selected);
+    if (tower) info = { kind: 'helper', id: tower.helperId };
     refresh();
   }
   pointer = null;
+});
+
+let hold = null;
+app.addEventListener('pointerdown', (event) => {
+  const card = event.target.closest('.helper');
+  if (!card) return;
+  const id = card.querySelector('[data-id]')?.dataset.id;
+  if (!id) return;
+  armed = id;
+  refresh();
+  hold = {
+    id,
+    x: event.clientX,
+    y: event.clientY,
+    timer: setTimeout(() => {
+      info = { kind: 'helper', id };
+      suppressPlace = true;
+      refresh();
+    }, 480),
+  };
+});
+function endHold() {
+  if (!hold) return;
+  clearTimeout(hold.timer);
+  hold = null;
+}
+app.addEventListener('pointerup', endHold);
+app.addEventListener('pointercancel', endHold);
+app.addEventListener('pointermove', (event) => {
+  if (!hold) return;
+  if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 14) endHold();
 });
 
 let last = performance.now();
@@ -207,7 +283,7 @@ function frame(now) {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
   if (screen === 'play' && level && state) {
-    drawWorld(ctx, { ...mapView, w: view.w, h: view.h, dpr: view.dpr }, level, state, selected);
+    drawWorld(ctx, { ...mapView, w: view.w, h: view.h, dpr: view.dpr }, level, state, selected, armed);
   }
   else {
     ctx.fillStyle = '#1a120c';
