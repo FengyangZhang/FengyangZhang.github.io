@@ -1,5 +1,5 @@
 /* Offline cache for /escape/ only. Bump CACHE when assets change. */
-const CACHE = 'xingzhu-escape-v25';
+const CACHE = 'xingzhu-escape-v26';
 
 const ASSETS = [
   './',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/td/progress.js',
   './js/td/render.js',
   './js/td/ui.js',
+  './js/td/level2.js',
   './js/td/main.js',
   './sprites/toddler.png',
   './sprites/toddler-portrait.png',
@@ -25,6 +26,13 @@ const ASSETS = [
   './sprites/td/clown.png',
   './sprites/td/soldier.png',
   './sprites/td/bear.png',
+  './sprites/td/map2.png',
+  './sprites/td/girl4.png',
+  './sprites/td/blocks.png',
+  './sprites/td/tank.png',
+  './sprites/td/robot.png',
+  './sprites/td/drone.png',
+  './sprites/td/dong.png',
   './sprites/td/cake-0.png',
   './sprites/td/cake-1.png',
   './sprites/td/cake-2.png',

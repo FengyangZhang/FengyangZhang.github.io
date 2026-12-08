@@ -14,7 +14,8 @@ import {
   pointAlong,
   tracePath,
 } from '../js/td/layout.js';
-import { CAMPAIGN, LEVEL1, getLevel } from '../js/td/levels.js';
+import { CAMPAIGN, LEVEL1, LEVEL2, getLevel } from '../js/td/levels.js';
+import { SLOTS2 } from '../js/td/level2.js';
 import {
   blankProgress,
   grantCandle,
@@ -47,8 +48,9 @@ function holdWave(state) {
 test('level 1 path winds and slots sit off it', () => {
   assert.equal(CAMPAIGN.length, 5);
   assert.deepEqual(CAMPAIGN.map((level) => level.age), [2, 4, 8, 16, 32]);
-  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2']);
-  assert.equal(getLevel('age4'), null);
+  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4']);
+  assert.equal(getLevel('age4'), LEVEL2);
+  assert.equal(getLevel('age8'), null);
   assert.ok(countTurns(WAYPOINTS) >= 8);
   assert.ok(SLOTS.length >= 20 && SLOTS.length <= 26);
   const cells = tracePath(WAYPOINTS);
@@ -414,10 +416,122 @@ test('income for a fifth helper can still win', () => {
   assert.ok(state.towers.length >= 5 && state.towers.length <= 6, 'towers ' + state.towers.length);
 });
 
+test('level 2 is the kindergarten and adds one helper', () => {
+  assert.equal(getLevel('age4'), LEVEL2);
+  assert.equal(LEVEL2.place, '幼儿园');
+  assert.equal(LEVEL2.helpers.length, 4);
+  assert.equal(LEVEL2.helpers[3].name, '木木');
+  assert.equal(LEVEL2.helpers[3].kind, 'pierce');
+  assert.ok(LEVEL2.hero.range > LEVEL1.hero.range);
+  assert.equal(LEVEL2.hero.coinMult, 2);
+  assert.equal(LEVEL2.waves.length, 5);
+  assert.equal(LEVEL2.breakTime, 9);
+  assert.equal(LEVEL2.coins, 150);
+  assert.ok(SLOTS2.length >= 20 && SLOTS2.length <= 26);
+  const path = new Set(LEVEL2.cells.map((cell) => cell.x + ',' + cell.y));
+  for (const slot of SLOTS2) {
+    assert.equal(path.has(slot.x + ',' + slot.y), false, slot.id);
+    assert.equal(LEVEL2.blocked.has(slot.x + ',' + slot.y), false, slot.id);
+  }
+  assert.deepEqual(Object.keys(LEVEL2.enemies).sort(), ['dong', 'drone', 'robot', 'tank']);
+  assert.equal(LEVEL2.enemies.dong.boss, true);
+  assert.equal(LEVEL2.enemies.dong.summon, 'drone');
+});
+
+test('the four-year-old picks up double coins', () => {
+  const state = createMatch(LEVEL2, { intro: false, quiet: true });
+  state.drops.push({ x: state.hero.x, y: state.hero.y, value: 4 });
+  step(state, LEVEL2, 0.05);
+  assert.equal(state.coins, LEVEL2.coins + 8);
+});
+
+test('every affordable three-helper opening loses on level 2', async () => {
+  const loads = affordableLoadsFor(LEVEL2);
+  const ids = LEVEL2.slots.map((slot) => slot.id);
+  const jobs = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      for (let k = j + 1; k < ids.length; k++) {
+        for (const load of loads) jobs.push({ slots: [ids[i], ids[j], ids[k]], load });
+      }
+    }
+  }
+  const workers = Math.min(4, os.availableParallelism?.() || 4);
+  const chunks = Array.from({ length: workers }, () => []);
+  jobs.forEach((job, index) => chunks[index % workers].push(job));
+  const workerUrl = new URL('./opening-worker.mjs', import.meta.url);
+  const parts = await Promise.all(chunks.map((chunk) => new Promise((resolve, reject) => {
+    const worker = new Worker(workerUrl, { workerData: { levelId: 'age4', jobs: chunk } });
+    worker.on('message', resolve);
+    worker.on('error', reject);
+  })));
+  let wins = 0;
+  let best = { wave: 0, phase: 'lost', label: '' };
+  for (const part of parts) {
+    wins += part.wins;
+    if (part.best.wave > best.wave || part.best.phase === 'won') best = part.best;
+  }
+  assert.equal(wins, 0, 'a three-helper opening won ' + best.label);
+  assert.ok(best.wave >= 3 && best.wave <= 5, 'best loss was wave ' + best.wave + ' ' + best.label);
+});
+
+test('income for more helpers can clear the kindergarten', () => {
+  const plan = [
+    ['g', 'slinky'], ['n', 'dino'], ['u', 'cowboy'],
+    ['w', 'blocks'], ['p', 'dino'], ['d', 'cowboy'],
+  ];
+  const state = createMatch(LEVEL2, { intro: false, quiet: true });
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 16000) {
+    if (state.phase === 'build') startWave(state, LEVEL2);
+    const next = plan[state.towers.length];
+    const help = next && LEVEL2.helpers.find((item) => item.id === next[1]);
+    if (help && state.coins >= help.cost) placeTower(state, LEVEL2, next[0], next[1]);
+    else for (const tower of state.towers) upgradeTower(state, LEVEL2, tower.slotId);
+    let lead = null;
+    for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
+    if (lead) {
+      const at = pointAlong(LEVEL2.points, Math.max(0, lead.dist - 16));
+      moveHero(state, LEVEL2, at.x, at.y + 6);
+    }
+    step(state, LEVEL2, 0.05);
+    guard += 1;
+  }
+  assert.equal(state.phase, 'won', 'towers ' + state.towers.length);
+  assert.ok(state.towers.length >= 5 && state.towers.length <= 6, 'towers ' + state.towers.length);
+});
+
+function affordableLoadsFor(level) {
+  const types = level.helpers.map((help) => help.id);
+  const cost = Object.fromEntries(level.helpers.map((help) => [help.id, help.cost]));
+  const bags = [];
+  const walk = (start, bag) => {
+    if (bag.length === 3) {
+      const spent = bag.reduce((sum, id) => sum + cost[id], 0);
+      if (spent <= level.coins) bags.push(bag.slice());
+      return;
+    }
+    for (let i = start; i < types.length; i++) {
+      bag.push(types[i]);
+      walk(i, bag);
+      bag.pop();
+    }
+  };
+  walk(0, []);
+  const unique = [];
+  for (const bag of bags) {
+    for (const perm of permutations(bag)) {
+      const key = perm.join(',');
+      if (!unique.some((item) => item.join(',') === key)) unique.push(perm);
+    }
+  }
+  return unique;
+}
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v25/);
+  assert.match(sw, /xingzhu-escape-v26/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',
@@ -426,6 +540,9 @@ test('service worker caches the tower defense', () => {
     'sprites/td/cake-0.png',
     'sprites/td/cake-3.png',
     'sprites/toddler.png',
+    'sprites/td/map2.png',
+    'sprites/td/girl4.png',
+    'sprites/td/blocks.png',
     'css/game.css',
   ]) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));

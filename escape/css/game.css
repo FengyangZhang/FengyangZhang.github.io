@@ -178,7 +178,11 @@ html, body {
   object-fit: contain;
   image-rendering: pixelated;
 }
-.helpers { display: flex; gap: 8px; }
+.helpers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
 .helper {
   flex: 1;
   position: relative;
@@ -207,7 +211,7 @@ html, body {
 }
 .helper-main em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.25;
   color: #6b4228;
 }
@@ -221,8 +225,8 @@ html, body {
   background: #fff6e4;
 }
 .helper img, .preview-enemy img, .popover img, .toast.enemy img {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -339,3 +343,12 @@ html, body {
 .card .btn { width: 100%; margin-top: 8px; }
 .card ul { list-style: none; padding: 0; text-align: left; }
 .card li { padding: 4px 0; border-top: 2px solid #e7c48a; }
+.level-pick {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 4px 0;
+}

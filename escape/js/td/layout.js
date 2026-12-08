@@ -133,6 +133,14 @@ fillRect(furniture, 13, 22, 17, 28);
 const pathKeys = new Set(tracePath(WAYPOINTS).map((cell) => cell.x + ',' + cell.y));
 export const BLOCKED = new Set(furniture.filter((key) => !pathKeys.has(key)));
 
+/** Furniture cells for another level, with the enemy path kept open. */
+export function furnitureSet(rects, pathCells) {
+  const open = new Set(pathCells.map((cell) => cell.x + ',' + cell.y));
+  const cells = [];
+  for (const [x0, y0, x1, y1] of rects) fillRect(cells, x0, y0, x1, y1);
+  return new Set(cells.filter((key) => !open.has(key)));
+}
+
 export function isBlocked(x, y) {
   if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return true;
   return BLOCKED.has(x + ',' + y);

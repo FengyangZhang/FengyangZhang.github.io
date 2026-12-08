@@ -82,8 +82,9 @@ function refresh() {
   });
 }
 
-function beginLevel() {
-  level = getLevel('age2');
+function beginLevel(id) {
+  level = getLevel(id || 'age2');
+  if (!level) return;
   state = createMatch(level, { lit: litAtStart(progress, level) });
   selected = null;
   armed = null;
@@ -119,8 +120,8 @@ app.addEventListener('click', (event) => {
     refresh();
     return;
   }
-  if (act === 'play') {
-    beginLevel();
+  if (act === 'play' || act === 'next') {
+    beginLevel(el.dataset.id || 'age2');
     return;
   }
   if (!state) return;
