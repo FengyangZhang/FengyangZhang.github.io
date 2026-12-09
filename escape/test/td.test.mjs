@@ -14,7 +14,7 @@ import {
   pointAlong,
   tracePath,
 } from '../js/td/layout.js';
-import { CAMPAIGN, LEVEL1, LEVEL2, getLevel } from '../js/td/levels.js';
+import { CAMPAIGN, GROW, LEVEL1, LEVEL2, getLevel } from '../js/td/levels.js';
 import { SLOTS2 } from '../js/td/level2.js';
 import {
   blankProgress,
@@ -420,8 +420,8 @@ test('level 2 is the kindergarten and adds one helper', () => {
   assert.equal(getLevel('age4'), LEVEL2);
   assert.equal(LEVEL2.place, '幼儿园');
   assert.equal(LEVEL2.helpers.length, 4);
-  assert.equal(LEVEL2.helpers[3].name, '木木');
-  assert.equal(LEVEL2.helpers[3].kind, 'pierce');
+  assert.deepEqual(LEVEL2.helpers.map((help) => help.id), ['dora', 'copter', 'door', 'cloth']);
+  assert.equal(LEVEL1.helpers.length, 3);
   assert.ok(LEVEL2.hero.range > LEVEL1.hero.range);
   assert.equal(LEVEL2.hero.coinMult, 2);
   assert.equal(LEVEL2.waves.length, 5);
@@ -433,9 +433,11 @@ test('level 2 is the kindergarten and adds one helper', () => {
     assert.equal(path.has(slot.x + ',' + slot.y), false, slot.id);
     assert.equal(LEVEL2.blocked.has(slot.x + ',' + slot.y), false, slot.id);
   }
-  assert.deepEqual(Object.keys(LEVEL2.enemies).sort(), ['dong', 'drone', 'robot', 'tank']);
-  assert.equal(LEVEL2.enemies.dong.boss, true);
-  assert.equal(LEVEL2.enemies.dong.summon, 'drone');
+  assert.deepEqual(Object.keys(LEVEL2.enemies).sort(), ['hug', 'line', 'runner', 'teach']);
+  assert.equal(LEVEL2.enemies.teach.boss, true);
+  assert.equal(LEVEL2.enemies.teach.summon, 'runner');
+  assert.equal(GROW.age4.fromAge, '两岁');
+  assert.equal(GROW.age4.toAge, '四岁');
 });
 
 test('the four-year-old picks up double coins', () => {
@@ -477,8 +479,8 @@ test('every affordable three-helper opening loses on level 2', async () => {
 
 test('income for more helpers can clear the kindergarten', () => {
   const plan = [
-    ['g', 'slinky'], ['n', 'dino'], ['u', 'cowboy'],
-    ['w', 'blocks'], ['p', 'dino'], ['d', 'cowboy'],
+    ['g', 'cloth'], ['n', 'dora'], ['u', 'copter'],
+    ['w', 'door'], ['p', 'dora'], ['d', 'copter'],
   ];
   const state = createMatch(LEVEL2, { intro: false, quiet: true });
   let guard = 0;
@@ -531,7 +533,7 @@ function affordableLoadsFor(level) {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v26/);
+  assert.match(sw, /xingzhu-escape-v27/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',
@@ -542,7 +544,9 @@ test('service worker caches the tower defense', () => {
     'sprites/toddler.png',
     'sprites/td/map2.png',
     'sprites/td/girl4.png',
-    'sprites/td/blocks.png',
+    'sprites/td/dora.png',
+    'sprites/td/runner.png',
+    'sprites/td/teach.png',
     'css/game.css',
   ]) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));

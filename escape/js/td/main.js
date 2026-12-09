@@ -1,7 +1,7 @@
 /** Boot, touch, and the frame loop for the tower defense. */
 
 import { createAudio } from '../engine/audio.js';
-import { CAMPAIGN, getLevel } from './levels.js';
+import { CAMPAIGN, GROW, getLevel } from './levels.js';
 
 function litAtStart(progress, level) {
   const order = CAMPAIGN.map((item) => item.candle);
@@ -38,6 +38,9 @@ void art;
 
 const view = { w: 1, h: 1, dpr: 1, scale: 1, ox: 0, oy: 0 };
 let screen = 'title';
+let pendingLevel = null;
+let growTimer = null;
+let growSpec = null;
 let progress = loadProgress(localStorage);
 let level = null;
 let state = null;
@@ -71,6 +74,7 @@ function boss() {
 function refresh() {
   ui.render({
     screen,
+    grow: growSpec,
     state,
     level,
     progress,
@@ -80,6 +84,34 @@ function refresh() {
     sound: soundOn(),
     boss: boss(),
   });
+}
+
+function shouldGrow(id) {
+  if (!GROW[id]) return false;
+  const idx = CAMPAIGN.findIndex((item) => item.id === id);
+  if (idx <= 0) return false;
+  const here = CAMPAIGN[idx];
+  const prev = CAMPAIGN[idx - 1];
+  return progress.candles.includes(prev.candle) && !progress.candles.includes(here.candle);
+}
+
+function startGrow(id) {
+  pendingLevel = id;
+  growSpec = GROW[id];
+  screen = 'grow';
+  clearTimeout(growTimer);
+  growTimer = setTimeout(finishGrow, 3200);
+  refresh();
+}
+
+function finishGrow() {
+  if (!pendingLevel) return;
+  clearTimeout(growTimer);
+  growTimer = null;
+  const id = pendingLevel;
+  pendingLevel = null;
+  growSpec = null;
+  beginLevel(id);
 }
 
 function beginLevel(id) {
@@ -120,8 +152,14 @@ app.addEventListener('click', (event) => {
     refresh();
     return;
   }
+  if (act === 'skip-grow') {
+    finishGrow();
+    return;
+  }
   if (act === 'play' || act === 'next') {
-    beginLevel(el.dataset.id || 'age2');
+    const id = el.dataset.id || 'age2';
+    if (shouldGrow(id)) startGrow(id);
+    else beginLevel(id);
     return;
   }
   if (!state) return;

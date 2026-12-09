@@ -106,6 +106,7 @@ function spawnEnemy(state, level, type, dist) {
     skill: def.period || 0,
     boss: !!def.boss,
     air: !!def.air,
+    slip: !!def.slip,
   };
   state.enemies.push(enemy);
   if (!state.met[type]) {
@@ -500,7 +501,8 @@ export function step(state, level, dt) {
       for (const enemy of state.enemies) {
         const at = enemyPos(level, enemy);
         if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) {
-          const slow = enemy.air ? 1 - (1 - stats.slow) * 0.35 : stats.slow;
+          const resist = enemy.air || enemy.slip;
+          const slow = resist ? 1 - (1 - stats.slow) * 0.35 : stats.slow;
           enemy.slow = Math.min(enemy.slow, slow);
           caught = true;
         }
@@ -512,6 +514,18 @@ export function step(state, level, dt) {
       continue;
     }
     if (tower.cool > 0) continue;
+    if (stats.kind === 'door') {
+      const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
+      if (!target) continue;
+      if (!target.boss) target.dist = Math.max(0, target.dist - (stats.push || 40));
+      hurt(state, level, target, stats.damage, 0);
+      tower.cool = stats.cooldown;
+      tower.pose = 0.34;
+      const at = enemyPos(level, target);
+      pushFx(state, { kind: 'door', x: at.x, y: at.y, life: 0.35 });
+      state.events.push({ type: 'place' });
+      continue;
+    }
     if (stats.kind === 'roar') {
       let hit = false;
       for (const enemy of state.enemies) {

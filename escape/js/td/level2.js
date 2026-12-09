@@ -13,32 +13,29 @@ import {
 } from './layout.js';
 
 export const WAYPOINTS2 = [
-  { x: 4, y: 10 },
-  { x: 13, y: 10 },
-  { x: 13, y: 13 },
   { x: 5, y: 13 },
-  { x: 5, y: 16 },
-  { x: 14, y: 16 },
-  { x: 14, y: 19 },
+  { x: 12, y: 13 },
+  { x: 12, y: 15 },
+  { x: 6, y: 15 },
+  { x: 6, y: 17 },
+  { x: 12, y: 17 },
+  { x: 12, y: 19 },
   { x: 6, y: 19 },
-  { x: 6, y: 22 },
-  { x: 9, y: 22 },
-  { x: 9, y: 23 },
+  { x: 6, y: 21 },
+  { x: 11, y: 21 },
+  { x: 11, y: 23 },
+  { x: 8, y: 23 },
+  { x: 8, y: 25 },
 ];
 
 const FURNITURE2 = [
-  [0, 0, 17, 7],
-  [0, 8, 7, 8],
-  [10, 8, 17, 8],
-  [0, 9, 4, 9],
-  [13, 9, 17, 9],
-  [0, 10, 2, 11],
-  [15, 10, 17, 12],
-  [0, 12, 1, 19],
-  [16, 12, 17, 19],
-  [0, 20, 2, 22],
-  [4, 24, 12, 28],
-  [13, 24, 17, 29],
+  [0, 0, 17, 11],
+  [0, 12, 3, 20],
+  [14, 12, 17, 20],
+  [0, 23, 5, 27],
+  [12, 23, 17, 28],
+  [0, 28, 6, 31],
+  [11, 28, 17, 31],
 ];
 
 const cells = tracePath(WAYPOINTS2);
@@ -53,7 +50,7 @@ function laySlots(pathCells, walls) {
       const x = cell.x + dx;
       const y = cell.y + dy;
       const key = x + ',' + y;
-      if (x < 1 || y < 1 || x >= COLS - 1 || y >= ROWS - 1) continue;
+      if (x < 1 || y < 1 || x >= COLS - 1 || y >= ROWS - 1 || y >= 24) continue;
       if (path.has(key) || walls.has(key) || seen.has(key)) continue;
       seen.add(key);
       cand.push({ x, y });
@@ -94,6 +91,6 @@ export function level2Parts() {
     slots: SLOTS2.map((slot) => ({ ...slot, ...cellCenter(slot) })),
     blocked,
     cake: { x: 170, y: 530 },
-    heroStart: cellCenter({ x: 4, y: 30 }),
+    heroStart: cellCenter({ x: 8, y: 30 }),
   };
 }

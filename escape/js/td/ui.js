@@ -1,7 +1,7 @@
 /** DOM chrome around the canvas. The fight itself stays on the canvas. */
 
 import { CANDLE_TOTAL } from './progress.js';
-import { CAMPAIGN } from './levels.js';
+import { CAMPAIGN, GROW } from './levels.js';
 
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (ch) => (
@@ -22,9 +22,12 @@ function portrait(who) {
     '线仔': 'sprites/td/cowboy.png',
     '青青': 'sprites/td/dino.png',
     '圈圈': 'sprites/td/slinky.png',
-    '木木': 'sprites/td/blocks.png',
+    '哆啦A梦': 'sprites/td/dora.png',
+    '竹蜻蜓': 'sprites/td/copter.png',
+    '任意门': 'sprites/td/door.png',
+    '时光巾': 'sprites/td/cloth.png',
     '草莓熊': 'sprites/td/bear.png',
-    '咚咚': 'sprites/td/dong.png',
+    '老师': 'sprites/td/teach.png',
     '小小烛': 'sprites/toddler-portrait.png',
   };
   return faces[who] || '';
@@ -73,6 +76,7 @@ export function createUI(root) {
 
 function view(model) {
   if (model.screen === 'title') return title(model);
+  if (model.screen === 'grow') return growView(model);
   const state = model.state;
   const level = model.level;
   return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + dock(model, state, level) + infoCard(model) + overlay(model, state);
@@ -228,6 +232,21 @@ function overlay(model, state) {
     );
   }
   return '';
+}
+
+function growView(model) {
+  const spec = model.grow || GROW.age4;
+  return (
+    '<button class="grow" data-act="skip-grow">' +
+      '<b class="grow-x">×2</b>' +
+      '<div class="grow-stage">' +
+        '<img class="grow-from" src="' + spec.from + '" alt="">' +
+        '<img class="grow-to" src="' + spec.to + '" alt="">' +
+      '</div>' +
+      '<p>' + esc(spec.fromAge) + ' → ' + esc(spec.toAge) + '</p>' +
+      '<span>点一下跳过</span>' +
+    '</button>'
+  );
 }
 
 function title(model) {

@@ -26,11 +26,14 @@ export function loadArt() {
     bear: 'sprites/td/bear.png',
     map2: 'sprites/td/map2.png',
     girl4: 'sprites/td/girl4.png',
-    blocks: 'sprites/td/blocks.png',
-    tank: 'sprites/td/tank.png',
-    robot: 'sprites/td/robot.png',
-    drone: 'sprites/td/drone.png',
-    dong: 'sprites/td/dong.png',
+    dora: 'sprites/td/dora.png',
+    copter: 'sprites/td/copter.png',
+    door: 'sprites/td/door.png',
+    cloth: 'sprites/td/cloth.png',
+    runner: 'sprites/td/runner.png',
+    hug: 'sprites/td/hug.png',
+    line: 'sprites/td/line.png',
+    teach: 'sprites/td/teach.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -307,6 +310,12 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.font = '10px Fusion Pixel, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(fx.text, fx.x, fx.y - (0.65 - fx.life) * 14);
+    } else if (fx.kind === 'door') {
+      ctx.strokeStyle = 'rgba(255, 140, 180, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(fx.x - 8, fx.y - 16, 16, 20);
+      ctx.fillStyle = 'rgba(255, 214, 230, 0.55)';
+      ctx.fillRect(fx.x - 6, fx.y - 14, 12, 16);
     } else if (fx.kind === 'heal') {
       ctx.fillStyle = '#9be7a0';
       ctx.font = '10px Fusion Pixel, sans-serif';
@@ -456,6 +465,9 @@ function drawHelper(ctx, state, tower, slot, help, level) {
   } else if (help.kind === 'roar' && pose > 0) {
     const open = Math.sin((1 - pose / 0.36) * Math.PI);
     ctx.scale(1 + open * 0.35, 1 - open * 0.08);
+  } else if (help.kind === 'door' && pose > 0) {
+    const open = Math.sin((1 - pose / 0.34) * Math.PI);
+    ctx.scale(1 + open * 0.18, 1 - open * 0.08);
   } else if (help.kind === 'pierce' && pose > 0) {
     const swing = Math.sin((1 - pose / 0.34) * Math.PI);
     ctx.rotate(-swing * 0.5);
