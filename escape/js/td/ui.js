@@ -1,7 +1,7 @@
 /** DOM chrome around the canvas. The fight itself stays on the canvas. */
 
 import { CANDLE_TOTAL } from './progress.js';
-import { CAMPAIGN } from './levels.js';
+import { CAMPAIGN, GROW } from './levels.js';
 
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (ch) => (
@@ -18,12 +18,32 @@ function candles(lit, total) {
 }
 
 function portrait(who) {
-  if (who === '线仔') return 'sprites/td/cowboy.png';
-  if (who === '青青') return 'sprites/td/dino.png';
-  if (who === '圈圈') return 'sprites/td/slinky.png';
-  if (who === '草莓熊') return 'sprites/td/bear.png';
-  if (who === '小小烛') return 'sprites/toddler-portrait.png';
-  return '';
+  const faces = {
+    '线仔': 'sprites/td/cowboy.png',
+    '青青': 'sprites/td/dino.png',
+    '圈圈': 'sprites/td/slinky.png',
+    '哆啦A梦': 'sprites/td/dora.png',
+    '竹蜻蜓': 'sprites/td/copter.png',
+    '任意门': 'sprites/td/door.png',
+    '时光巾': 'sprites/td/cloth.png',
+    '草莓熊': 'sprites/td/bear.png',
+    '老师': 'sprites/td/teach.png',
+    '小小烛': 'sprites/toddler-portrait.png',
+  };
+  return faces[who] || '';
+}
+
+function unlocked(level, progress) {
+  if (!level.implemented) return false;
+  const idx = CAMPAIGN.findIndex((item) => item.id === level.id);
+  if (idx <= 0) return true;
+  return progress.candles.includes(CAMPAIGN[idx - 1].candle);
+}
+
+function nextLevel(level) {
+  const idx = CAMPAIGN.findIndex((item) => item.id === level.id);
+  const next = CAMPAIGN[idx + 1];
+  return next && next.implemented ? next : null;
 }
 
 export function createUI(root) {
@@ -56,14 +76,16 @@ export function createUI(root) {
 
 function view(model) {
   if (model.screen === 'title') return title(model);
+  if (model.screen === 'grow') return growView(model);
   const state = model.state;
   const level = model.level;
-  return hud(model) + banner(state) + guide(state) + enemyToast(level, state) + bossBar(model) + dock(model, state, level) + infoCard(model) + overlay(model, state);
+  return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + dock(model, state, level) + infoCard(model) + overlay(model, state);
 }
 
-function guide(state) {
+function guide(state, level) {
   if (!state.guide || state.enemyTip) return '';
-  return '<div class="toast guide">点地板让她走过去，她会自己扔积木<br>点木头台子放帮手</div>';
+  const lines = level.guide || ['点地板让她走过去，她会自己扔积木', '点木头台子放帮手'];
+  return '<div class="toast guide">' + lines.map(esc).join('<br>') + '</div>';
 }
 
 function enemyToast(level, state) {
@@ -80,7 +102,7 @@ function hud(model) {
   const waveNo = Math.min(state.wave + 1, model.level.waves.length);
   return (
     '<header class="hud">' +
-      '<div class="room"><b>两岁</b><span>守蛋糕</span></div>' +
+      '<div class="room"><b>' + esc(model.level.name) + '</b><span>' + esc(model.level.place || '守蛋糕') + '</span></div>' +
       candles(model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
@@ -96,7 +118,8 @@ function banner(state) {
 function bossBar(model) {
   if (!model.boss) return '';
   const pct = Math.max(0, Math.round(100 * model.boss.hp / model.boss.max));
-  return '<div class="bossbar"><b>草莓熊</b><i><em style="width:' + pct + '%"></em></i></div>';
+  const name = model.level.enemies[model.boss.type]?.name || '老板';
+  return '<div class="bossbar"><b>' + esc(name) + '</b><i><em style="width:' + pct + '%"></em></i></div>';
 }
 
 function dock(model, state, level) {
@@ -194,24 +217,49 @@ function overlay(model, state) {
     );
   }
   if (state.phase === 'won') {
+    const next = nextLevel(model.level);
+    const onward = next
+      ? '<button class="btn" data-act="next" data-id="' + next.id + '">接着守' + esc(next.name) + '</button>'
+      : '';
     return (
       '<div class="sheet end win">' +
         '<div class="big-candle"></div>' +
         '<h2>守住啦！</h2>' +
-        '<p>第一支蜡烛点着了。</p>' +
-        '<button class="btn" data-act="title">收下</button>' +
+        '<p>' + esc(model.level.winLine || '蜡烛点着了。') + '</p>' +
+        onward +
+        '<button class="btn ghost" data-act="title">收下</button>' +
       '</div>'
     );
   }
   return '';
 }
 
+function growView(model) {
+  const spec = model.grow || GROW.age4;
+  return (
+    '<button class="grow" data-act="skip-grow">' +
+      '<b class="grow-x">×2</b>' +
+      '<div class="grow-stage">' +
+        '<img class="grow-from" src="' + spec.from + '" alt="">' +
+        '<img class="grow-to" src="' + spec.to + '" alt="">' +
+      '</div>' +
+      '<p>' + esc(spec.fromAge) + ' → ' + esc(spec.toAge) + '</p>' +
+      '<span>点一下跳过</span>' +
+    '</button>'
+  );
+}
+
 function title(model) {
   const have = model.progress.candles.length;
+  const focus = CAMPAIGN.find((level) => unlocked(level, model.progress) && !model.progress.candles.includes(level.candle))
+    || [...CAMPAIGN].reverse().find((level) => unlocked(level, model.progress));
+  const playLabel = have === 0 ? '从两岁开始' : (model.progress.candles.includes(focus.candle) ? '再守' + focus.name : '去守' + focus.name);
   const rows = CAMPAIGN.map((level) => {
     const owned = model.progress.candles.includes(level.candle);
+    const open = unlocked(level, model.progress);
     const note = !level.implemented ? '还没到' : owned ? '蜡烛亮着' : '可以守';
-    return '<li><b>' + level.age + ' 岁</b> ' + note + '</li>';
+    if (!open) return '<li><b>' + level.age + ' 岁</b> ' + note + '</li>';
+    return '<li><button class="level-pick" data-act="play" data-id="' + level.id + '"><b>' + level.age + ' 岁</b> ' + note + '</button></li>';
   }).join('');
   return (
     '<div class="title">' +
@@ -220,7 +268,7 @@ function title(model) {
         '<h1>守住蛋糕</h1>' +
         '<p>坏玩具要来吃蛋糕。守住它，蜡烛才会亮。</p>' +
         candles(model.progress.candles.length, CANDLE_TOTAL) +
-        '<button class="btn" data-act="play">' + (have ? '再守两岁' : '从两岁开始') + '</button>' +
+        '<button class="btn" data-act="play" data-id="' + focus.id + '">' + playLabel + '</button>' +
         '<button class="btn ghost" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
         '<ul>' + rows + '</ul>' +
       '</div>' +

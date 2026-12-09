@@ -178,7 +178,11 @@ html, body {
   object-fit: contain;
   image-rendering: pixelated;
 }
-.helpers { display: flex; gap: 8px; }
+.helpers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
 .helper {
   flex: 1;
   position: relative;
@@ -207,7 +211,7 @@ html, body {
 }
 .helper-main em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.25;
   color: #6b4228;
 }
@@ -221,8 +225,8 @@ html, body {
   background: #fff6e4;
 }
 .helper img, .preview-enemy img, .popover img, .toast.enemy img {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -339,3 +343,64 @@ html, body {
 .card .btn { width: 100%; margin-top: 8px; }
 .card ul { list-style: none; padding: 0; text-align: left; }
 .card li { padding: 4px 0; border-top: 2px solid #e7c48a; }
+.grow {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  width: 100%;
+  border: 0;
+  background: rgba(26, 18, 12, 0.78);
+  color: #fff6e4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: inherit;
+}
+.grow-stage { position: relative; width: 200px; height: 240px; }
+.grow-from, .grow-to {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 140px;
+  height: auto;
+  image-rendering: pixelated;
+}
+.grow-from { animation: grow-out 3.2s ease forwards; }
+.grow-to { opacity: 0; animation: grow-in 3.2s ease forwards; }
+.grow-x {
+  font-size: 72px;
+  line-height: 1;
+  color: #ffe14a;
+  -webkit-text-stroke: 6px #e07a20;
+  paint-order: stroke fill;
+  animation: grow-pop 3.2s ease forwards;
+}
+.grow p { margin: 0; font-size: 22px; }
+.grow span { opacity: 0.8; }
+@keyframes grow-out {
+  0% { opacity: 1; transform: translateX(-50%) scale(1); }
+  40% { opacity: 1; transform: translateX(-50%) scale(1.08); filter: brightness(1.4); }
+  68% { opacity: 0; transform: translateX(-50%) scale(1.35); filter: brightness(2); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.35); }
+}
+@keyframes grow-in {
+  0%, 42% { opacity: 0; transform: translateX(-50%) scale(0.55); }
+  72% { opacity: 1; transform: translateX(-50%) scale(1.12); filter: brightness(1.7); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); filter: none; }
+}
+@keyframes grow-pop {
+  0%, 28% { opacity: 0; transform: scale(0.2); }
+  58% { opacity: 1; transform: scale(1.35); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.level-pick {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 4px 0;
+}

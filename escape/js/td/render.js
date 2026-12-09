@@ -24,6 +24,16 @@ export function loadArt() {
     clown: 'sprites/td/clown.png',
     soldier: 'sprites/td/soldier.png',
     bear: 'sprites/td/bear.png',
+    map2: 'sprites/td/map2.png',
+    girl4: 'sprites/td/girl4.png',
+    dora: 'sprites/td/dora.png',
+    copter: 'sprites/td/copter.png',
+    door: 'sprites/td/door.png',
+    cloth: 'sprites/td/cloth.png',
+    runner: 'sprites/td/runner.png',
+    hug: 'sprites/td/hug.png',
+    line: 'sprites/td/line.png',
+    teach: 'sprites/td/teach.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -97,7 +107,7 @@ function blit(ctx, img, x, y, height) {
 }
 
 function drawHero(ctx, state, level, showRange) {
-  const sheet = sheets.hero;
+  const sheet = sheets[level.heroSprite || 'hero'];
   const hero = state.hero;
   const tile = level.tile;
   ctx.save();
@@ -134,13 +144,24 @@ function drawHero(ctx, state, level, showRange) {
   }
   ctx.restore();
   if (!ready(sheet)) return;
+  let lean = 0;
+  if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
+  else if (hero.toss > 0) lean = hero.facing === 'left' ? -7 : 7;
+  if (level.heroSingle) {
+    const dh = tile * 2.4;
+    const dw = dh * (sheet.naturalWidth / sheet.naturalHeight);
+    const bob = hero.dest ? Math.sin(state.time * 12) * 1.5 : 0;
+    ctx.save();
+    ctx.translate(hero.x + lean, hero.y + 2 - bob);
+    if (hero.facing === 'left') ctx.scale(-1, 1);
+    ctx.drawImage(sheet, -dw / 2, -dh, dw, dh);
+    ctx.restore();
+    return;
+  }
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
   const dh = tile * 2.2;
   const dw = dh * (24 / 50);
-  let lean = 0;
-  if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
-  else if (hero.toss > 0) lean = hero.facing === 'left' ? -7 : 7;
   ctx.drawImage(sheet, col * 24, row * 50, 24, 50, hero.x - dw / 2 + lean, hero.y - dh + 2, dw, dh);
 }
 
@@ -161,7 +182,8 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox + wobble, dpr * oy);
   ctx.imageSmoothingEnabled = false;
 
-  if (ready(sheets.map)) ctx.drawImage(sheets.map, 0, 0);
+  const mapImg = sheets[level.mapKey || 'map'];
+  if (ready(mapImg)) ctx.drawImage(mapImg, 0, 0, level.mapW, level.mapH);
   else {
     ctx.fillStyle = '#c4a06a';
     ctx.fillRect(0, 0, level.mapW, level.mapH);
@@ -175,7 +197,8 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       w: keys.has((cell.x - 1) + ',' + cell.y),
       e: keys.has((cell.x + 1) + ',' + cell.y),
     };
-    drawFoam(ctx, cell, level.tile, FOAM[index % FOAM.length], links);
+    const colors = level.pathColors || FOAM;
+    drawFoam(ctx, cell, level.tile, colors[index % colors.length], links);
   });
 
   const filled = new Set(state.towers.map((tower) => tower.slotId));
@@ -230,7 +253,9 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   for (const actor of actors) actor.draw();
 
   for (const shot of state.shots) {
-    const hop = shot.kind === 'block' ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26 : 0;
+    const hop = shot.kind === 'block' || shot.kind === 'pierce'
+      ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
+      : 0;
     const sy = shot.y - hop;
     if (shot.kind === 'lasso') {
       ctx.strokeStyle = '#c47a32';
@@ -244,13 +269,14 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.beginPath();
       ctx.ellipse(shot.x, sy, 7, 4, state.time * 6, 0, Math.PI * 2);
       ctx.stroke();
-    } else if (shot.kind === 'block') {
-      ctx.fillStyle = '#2a1c14';
-      ctx.fillRect(shot.x - 5, sy - 5, 10, 10);
-      ctx.fillStyle = '#f5c20e';
-      ctx.fillRect(shot.x - 3, sy - 3, 6, 6);
-      ctx.fillStyle = '#fff6c0';
-      ctx.fillRect(shot.x - 1, sy - 4, 2, 2);
+    } else if (shot.kind === 'block' || shot.kind === 'pierce') {
+      const bricks = shot.kind === 'pierce' ? [[-6, -2, '#e23b3b'], [2, 2, '#f5c20e'], [-1, -8, '#3a7bd5']] : [[-5, -5, '#f5c20e']];
+      for (const [ox, oy, color] of bricks) {
+        ctx.fillStyle = '#2a1c14';
+        ctx.fillRect(shot.x + ox, sy + oy, 8, 8);
+        ctx.fillStyle = color;
+        ctx.fillRect(shot.x + ox + 1, sy + oy + 1, 6, 6);
+      }
     } else {
       ctx.fillStyle = '#fff6d0';
       ctx.fillRect(shot.x - 2, shot.y - 2, 4, 4);
@@ -284,6 +310,12 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.font = '10px Fusion Pixel, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(fx.text, fx.x, fx.y - (0.65 - fx.life) * 14);
+    } else if (fx.kind === 'door') {
+      ctx.strokeStyle = 'rgba(255, 140, 180, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(fx.x - 8, fx.y - 16, 16, 20);
+      ctx.fillStyle = 'rgba(255, 214, 230, 0.55)';
+      ctx.fillRect(fx.x - 6, fx.y - 14, 12, 16);
     } else if (fx.kind === 'heal') {
       ctx.fillStyle = '#9be7a0';
       ctx.font = '10px Fusion Pixel, sans-serif';
@@ -433,6 +465,13 @@ function drawHelper(ctx, state, tower, slot, help, level) {
   } else if (help.kind === 'roar' && pose > 0) {
     const open = Math.sin((1 - pose / 0.36) * Math.PI);
     ctx.scale(1 + open * 0.35, 1 - open * 0.08);
+  } else if (help.kind === 'door' && pose > 0) {
+    const open = Math.sin((1 - pose / 0.34) * Math.PI);
+    ctx.scale(1 + open * 0.18, 1 - open * 0.08);
+  } else if (help.kind === 'pierce' && pose > 0) {
+    const swing = Math.sin((1 - pose / 0.34) * Math.PI);
+    ctx.rotate(-swing * 0.5);
+    ctx.translate(0, -8 * swing);
   } else if (help.kind === 'slow') {
     const stretch = 1 + Math.sin(state.time * 8 + slot.x) * 0.12;
     const pounce = pose > 0 ? Math.sin((1 - pose / 0.32) * Math.PI) * 10 : 0;
@@ -454,7 +493,9 @@ function drawHelper(ctx, state, tower, slot, help, level) {
 function drawEnemy(ctx, enemy, at, tile, time) {
   const img = sheets[enemy.type];
   const height = enemy.boss ? tile * 3.2 : tile * 1.8;
-  const foot = at.y + tile * 0.42;
+  const floatY = enemy.air ? 10 + Math.sin(time * 7 + enemy.id) * 3 : 0;
+  const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 4 : 0;
+  const foot = at.y + tile * 0.42 - floatY - dance;
   blit(ctx, img, at.x, foot, height);
   if (enemy.slow < 0.95) {
     ctx.fillStyle = 'rgba(90, 150, 230, 0.38)';
