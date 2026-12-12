@@ -93,7 +93,7 @@ function enemyToast(level, state) {
   if (!tip) return '';
   const enemy = level.enemies[tip.type];
   if (!enemy) return '';
-  return '<div class="toast enemy"><img src="sprites/td/' + tip.type + '.png" alt=""><div><b>' +
+  return '<div class="toast enemy"><img src="sprites/td/' + (enemy.look || tip.type) + '.png" alt=""><div><b>' +
     esc(enemy.name) + '</b><p>' + esc(enemy.trait) + '</p></div></div>';
 }
 

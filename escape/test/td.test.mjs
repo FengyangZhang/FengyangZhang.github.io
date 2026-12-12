@@ -66,7 +66,7 @@ test('level 1 path winds and slots sit off it', () => {
   ]);
   assert.equal(LEVEL1.enemies.crab.trait, '跑得飞快');
   assert.equal(LEVEL1.enemies.bear.trait, '会给同伴回血，还会叫螃蟹来帮忙');
-  assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'crab', 'dash', 'soldier']);
+  assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'clownSoft', 'crab', 'crabSoft', 'dash', 'soldier', 'soldierSoft']);
   assert.equal(LEVEL1.waves.length, 4);
   assert.equal(LEVEL1.waves[3].boss, true);
   assert.equal(LEVEL1.points.length, cells.length);
@@ -256,9 +256,9 @@ test('waves introduce one kind at a time and leave a pause', () => {
   const kinds = LEVEL1.waves.map((wave) => [...new Set(wave.groups.flatMap((group) => (
     Array.from({ length: group.count }, () => group.type)
   )))]);
-  assert.deepEqual(kinds[0], ['crab']);
-  assert.deepEqual(kinds[1], ['clown']);
-  assert.deepEqual(kinds[2], ['soldier']);
+  assert.deepEqual(kinds[0], ['crabSoft']);
+  assert.deepEqual(kinds[1], ['clownSoft']);
+  assert.deepEqual(kinds[2], ['soldierSoft']);
   assert.equal(LEVEL1.waves[3].boss, true);
   assert.ok(kinds[3].includes('bear') && kinds[3].some((type) => type !== 'bear'));
   const state = fresh();
@@ -304,7 +304,7 @@ test('skipping the countdown starts the wave and pays nothing', () => {
   assert.equal(state.countdown, null);
   assert.equal(state.coins, coins);
   assert.ok(state.queue.length > 0);
-  assert.ok(state.queue.every((item) => item.type === 'clown'));
+  assert.ok(state.queue.every((item) => item.type === 'clownSoft'));
 });
 
 test('standing still loses the cake', () => {
@@ -433,7 +433,7 @@ test('level 2 is the kindergarten and adds one helper', () => {
     assert.equal(path.has(slot.x + ',' + slot.y), false, slot.id);
     assert.equal(LEVEL2.blocked.has(slot.x + ',' + slot.y), false, slot.id);
   }
-  assert.deepEqual(Object.keys(LEVEL2.enemies).sort(), ['hug', 'line', 'runner', 'teach']);
+  assert.deepEqual(Object.keys(LEVEL2.enemies).sort(), ['hug', 'line', 'lineSoft', 'runner', 'runnerSoft', 'teach']);
   assert.equal(LEVEL2.enemies.teach.boss, true);
   assert.equal(LEVEL2.enemies.teach.summon, 'runner');
   assert.equal(GROW.age4.fromAge, '两岁');
@@ -533,7 +533,7 @@ function affordableLoadsFor(level) {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v29/);
+  assert.match(sw, /xingzhu-escape-v30/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
