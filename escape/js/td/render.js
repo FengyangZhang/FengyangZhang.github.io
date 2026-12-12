@@ -40,6 +40,7 @@ export function loadArt() {
     cake3: 'sprites/td/cake-3.png',
   };
   for (const [id, src] of Object.entries(files)) sheets[id] = load(src);
+  sheets.dash = sheets.crab;
   return sheets;
 }
 
@@ -335,14 +336,14 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   }
 }
 
-const CAKE_SCALE = 1.3;
+const CAKE_SCALE = 1;
 const CANDLE_COLORS = ['#f3a0b4', '#7eb6e8', '#e07a68', '#f2c14e', '#9fd4ea'];
 const CANDLE_LAYOUT = {
-  0: [[-12, -40], [-6, -44], [0, -46], [6, -44], [12, -40]],
-  1: [[-14, -40], [-8, -44], [-2, -45], [4, -42], [9, -38]],
-  2: [[-16, -36], [-10, -40], [-5, -38], [0, -34], [5, -30]],
-  3: [[-6, -32], [-2, -36], [2, -34], [6, -30], [10, -27]],
-  '-1': [[-8, -16], [-4, -20], [0, -18], [4, -14], [8, -12]],
+  0: [[-22, -17], [-10, -19], [2, -21], [14, -19], [26, -17]],
+  1: [[-8, -17], [2, -19], [12, -21], [20, -19], [28, -16]],
+  2: [[4, -16], [12, -18], [18, -20], [24, -17], [30, -14]],
+  3: [[12, -14], [18, -16], [22, -18], [26, -16], [30, -13]],
+  '-1': [[-16, -8], [-8, -10], [0, -11], [8, -10], [16, -8]],
 };
 
 function candlePower(state, index) {

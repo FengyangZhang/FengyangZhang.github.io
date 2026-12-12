@@ -66,9 +66,9 @@ test('level 1 path winds and slots sit off it', () => {
   ]);
   assert.equal(LEVEL1.enemies.crab.trait, '跑得飞快');
   assert.equal(LEVEL1.enemies.bear.trait, '会给同伴回血，还会叫螃蟹来帮忙');
-  assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'crab', 'soldier']);
-  assert.equal(LEVEL1.waves.length, 5);
-  assert.equal(LEVEL1.waves[4].boss, true);
+  assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'crab', 'dash', 'soldier']);
+  assert.equal(LEVEL1.waves.length, 4);
+  assert.equal(LEVEL1.waves[3].boss, true);
   assert.equal(LEVEL1.points.length, cells.length);
   assert.ok(LEVEL1.pathLen > 400);
 });
@@ -259,9 +259,8 @@ test('waves introduce one kind at a time and leave a pause', () => {
   assert.deepEqual(kinds[0], ['crab']);
   assert.deepEqual(kinds[1], ['clown']);
   assert.deepEqual(kinds[2], ['soldier']);
-  assert.ok(kinds[3].length >= 3);
-  assert.equal(LEVEL1.waves[4].boss, true);
-  assert.ok(kinds[4].includes('bear') && kinds[4].some((type) => type !== 'bear'));
+  assert.equal(LEVEL1.waves[3].boss, true);
+  assert.ok(kinds[3].includes('bear') && kinds[3].some((type) => type !== 'bear'));
   const state = fresh();
   startWave(state, LEVEL1);
   const times = state.queue.map((item) => item.in);
@@ -383,7 +382,7 @@ test('every affordable three-helper opening loses', async () => {
     if (part.best.wave > best.wave || part.best.phase === 'won') best = part.best;
   }
   assert.equal(wins, 0, 'a three-helper opening won ' + best.label);
-  assert.ok(best.wave >= 4 && best.wave <= 5, 'best loss was wave ' + best.wave + ' ' + best.label);
+  assert.ok(best.wave >= 3 && best.wave <= 4, 'best loss was wave ' + best.wave + ' ' + best.label);
 });
 
 test('income for a fifth helper can still win', () => {
@@ -424,7 +423,8 @@ test('level 2 is the kindergarten and adds one helper', () => {
   assert.equal(LEVEL1.helpers.length, 3);
   assert.ok(LEVEL2.hero.range > LEVEL1.hero.range);
   assert.equal(LEVEL2.hero.coinMult, 2);
-  assert.equal(LEVEL2.waves.length, 5);
+  assert.equal(LEVEL2.waves.length, 4);
+  assert.equal(LEVEL2.waves[3].boss, true);
   assert.equal(LEVEL2.breakTime, 9);
   assert.equal(LEVEL2.coins, 150);
   assert.ok(SLOTS2.length >= 20 && SLOTS2.length <= 26);
@@ -474,7 +474,7 @@ test('every affordable three-helper opening loses on level 2', async () => {
     if (part.best.wave > best.wave || part.best.phase === 'won') best = part.best;
   }
   assert.equal(wins, 0, 'a three-helper opening won ' + best.label);
-  assert.ok(best.wave >= 3 && best.wave <= 5, 'best loss was wave ' + best.wave + ' ' + best.label);
+  assert.ok(best.wave >= 3 && best.wave <= 4, 'best loss was wave ' + best.wave + ' ' + best.label);
 });
 
 test('income for more helpers can clear the kindergarten', () => {
@@ -533,7 +533,8 @@ function affordableLoadsFor(level) {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v27/);
+  assert.match(sw, /xingzhu-escape-v29/);
+  assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',

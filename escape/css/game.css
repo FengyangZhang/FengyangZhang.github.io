@@ -363,9 +363,10 @@ html, body {
   position: absolute;
   left: 50%;
   bottom: 10px;
-  width: 140px;
-  height: auto;
+  height: 220px;
+  width: auto;
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 .grow-from { animation: grow-out 3.2s ease forwards; }
 .grow-to { opacity: 0; animation: grow-in 3.2s ease forwards; }

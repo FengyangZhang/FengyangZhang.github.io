@@ -21,14 +21,15 @@ const cells = tracePath(WAYPOINTS);
 const points = pathPoints(cells);
 
 const enemies = {
-  crab: { name: '发条螃蟹', trait: '跑得飞快', hp: 90, speed: 104, steal: 1, coins: 4, r: 10 },
-  clown: { name: '八音盒小丑', trait: '又慢又抗打', hp: 420, speed: 34, steal: 1, coins: 9, r: 13 },
-  soldier: { name: '黑兵', trait: '成群结队', hp: 210, speed: 72, steal: 1, coins: 5, r: 10 },
+  crab: { name: '发条螃蟹', trait: '跑得飞快', hp: 90, speed: 104, steal: 1, coins: 8, r: 10 },
+  clown: { name: '八音盒小丑', trait: '又慢又抗打', hp: 420, speed: 34, steal: 1, coins: 12, r: 13 },
+  soldier: { name: '黑兵', trait: '成群结队', hp: 210, speed: 72, steal: 1, coins: 6, r: 10 },
+  dash: { name: '跳蟹', trait: '跟着熊熊冲过来', hp: 70, speed: 130, steal: 1, coins: 3, r: 9, slip: true },
   bear: {
     name: '草莓熊',
     trait: '会给同伴回血，还会叫螃蟹来帮忙',
-    hp: 6000,
-    speed: 34,
+    hp: 9000,
+    speed: 32,
     steal: 1,
     coins: 18,
     r: 16,
@@ -105,6 +106,7 @@ export const LEVEL1 = {
     },
   ],
   enemies,
+  /** Three regular waves, then the boss. Later levels keep this shape. */
   waves: [
     {
       banner: '第1波 · 小螃蟹',
@@ -128,24 +130,17 @@ export const LEVEL1 = {
       ],
     },
     {
-      banner: '第4波 · 一起来',
-      groups: [
-        { type: 'soldier', count: 6, gap: 0.36 },
-        { type: 'crab', count: 3, gap: 0.36, pause: 1.1 },
-        { type: 'clown', count: 1, gap: 0.2, pause: 1.4 },
-        { type: 'soldier', count: 4, gap: 0.34, pause: 1.15 },
-      ],
-    },
-    {
       banner: '草莓熊来了',
       boss: true,
       groups: [
-        { type: 'crab', count: 6, gap: 0.22 },
-        { type: 'soldier', count: 5, gap: 0.32, pause: 1.4 },
-        { type: 'crab', count: 4, gap: 0.28, pause: 0.7 },
-        { type: 'bear', count: 1, gap: 0.2, pause: 1.4 },
-        { type: 'soldier', count: 3, gap: 0.34, pause: 1.0 },
-        { type: 'crab', count: 3, gap: 0.3, pause: 0.8 },
+        { type: 'soldier', count: 6, gap: 0.36 },
+        { type: 'crab', count: 5, gap: 0.3, pause: 0.8 },
+        { type: 'clown', count: 1, gap: 0.2, pause: 1.1 },
+        { type: 'soldier', count: 6, gap: 0.22, pause: 0.3 },
+        { type: 'bear', count: 1, gap: 0.2, pause: 0.5 },
+        { type: 'dash', count: 5, gap: 0.2, pause: 0.2 },
+        { type: 'dash', count: 5, gap: 0.2, pause: 0.4 },
+        { type: 'soldier', count: 3, gap: 0.34, pause: 0.4 },
       ],
     },
   ],
@@ -241,9 +236,9 @@ export const LEVEL2 = {
     },
   ],
   enemies: {
-    runner: { name: '跑跑', trait: '跑得飞快', hp: 115, speed: 120, steal: 1, coins: 4, r: 9, slip: true },
-    hug: { name: '墩墩', trait: '抱着积木，又慢又结实', hp: 640, speed: 28, steal: 1, coins: 9, r: 13, armor: 0.74 },
-    line: { name: '排排', trait: '成群结队', hp: 280, speed: 66, steal: 1, coins: 5, r: 11 },
+    runner: { name: '跑跑', trait: '跑得飞快', hp: 115, speed: 120, steal: 1, coins: 7, r: 9, slip: true },
+    hug: { name: '墩墩', trait: '抱着积木，又慢又结实', hp: 640, speed: 28, steal: 1, coins: 12, r: 13, armor: 0.74 },
+    line: { name: '排排', trait: '成群结队', hp: 280, speed: 66, steal: 1, coins: 7, r: 11 },
     teach: {
       name: '老师',
       trait: '吹哨子给小朋友加油，还会再叫人来',
@@ -260,6 +255,7 @@ export const LEVEL2 = {
       summon: 'runner',
     },
   },
+  /** Three regular waves, then the boss. Later levels keep this shape. */
   waves: [
     {
       banner: '第1波 · 跑跑',
@@ -283,22 +279,13 @@ export const LEVEL2 = {
       ],
     },
     {
-      banner: '第4波 · 一起来',
-      groups: [
-        { type: 'line', count: 6, gap: 0.36 },
-        { type: 'runner', count: 3, gap: 0.34, pause: 1.0 },
-        { type: 'hug', count: 1, gap: 0.2, pause: 1.3 },
-        { type: 'line', count: 4, gap: 0.34, pause: 1.1 },
-      ],
-    },
-    {
       banner: '老师来啦',
       boss: true,
       groups: [
-        { type: 'runner', count: 5, gap: 0.24 },
-        { type: 'line', count: 4, gap: 0.32, pause: 1.2 },
-        { type: 'runner', count: 3, gap: 0.28, pause: 0.7 },
-        { type: 'line', count: 4, gap: 0.28, pause: 0.4 },
+        { type: 'runner', count: 4, gap: 0.28 },
+        { type: 'line', count: 3, gap: 0.34, pause: 1.1 },
+        { type: 'runner', count: 2, gap: 0.3, pause: 0.8 },
+        { type: 'line', count: 5, gap: 0.28, pause: 0.4 },
         { type: 'teach', count: 1, gap: 0.2, pause: 1.3 },
         { type: 'line', count: 3, gap: 0.34, pause: 0.9 },
         { type: 'runner', count: 2, gap: 0.3, pause: 0.7 },
@@ -316,7 +303,7 @@ export const LEVEL2 = {
 /** Shown when the girl steps from one birthday to the next. Later ages can be added here. */
 export const GROW = {
   age4: {
-    from: 'sprites/toddler-portrait.png',
+    from: 'sprites/td/toddler-idle.png',
     to: 'sprites/td/girl4.png',
     fromAge: '两岁',
     toAge: '四岁',

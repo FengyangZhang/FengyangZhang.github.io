@@ -65,7 +65,7 @@ function biteCake(state, level) {
       vx: Math.random() * 40 - 20,
       vy: -18 - Math.random() * 30,
       life: 0.55 + Math.random() * 0.25,
-      color: i % 2 ? '#f0c2b0' : '#e2b15c',
+      color: i % 2 ? '#e23b3b' : '#e2b15c',
     });
   }
   state.shake = 0.35;
