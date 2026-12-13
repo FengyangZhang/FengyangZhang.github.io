@@ -153,7 +153,7 @@ test('slinky also bites the toy it slows', () => {
   });
   for (let i = 0; i < 40; i++) step(state, LEVEL1, 0.05);
   assert.ok(state.enemies[0].hp < 200, String(state.enemies[0].hp));
-  assert.equal(LEVEL1.helpers.find((help) => help.id === 'slinky').damage, 9);
+  assert.equal(LEVEL1.helpers.find((help) => help.id === 'slinky').damage, 11);
 });
 
 test('dino roar hurts every enemy in the circle', () => {
@@ -455,7 +455,7 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v34/);
+  assert.match(sw, /xingzhu-escape-v35/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
