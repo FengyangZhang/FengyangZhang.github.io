@@ -86,8 +86,11 @@ export function hurt(state, level, enemy, amount, stun = 0) {
     state.events.push({ type: 'hit' });
   }
   if (stun > 0) {
-    enemy.stun = Math.max(enemy.stun, stun);
-    enemy.rope = Math.max(enemy.rope || 0, stun);
+    const applied = stun * (def?.stunTaken ?? 1);
+    if (applied > 0) {
+      enemy.stun = Math.max(enemy.stun, applied);
+      enemy.rope = Math.max(enemy.rope || 0, applied);
+    }
   }
 }
 
@@ -107,11 +110,15 @@ function spawnEnemy(state, level, type, dist) {
     boss: !!def.boss,
     air: !!def.air,
     slip: !!def.slip,
+    look: def.look || type,
   };
   state.enemies.push(enemy);
   if (!state.met[type]) {
     state.met[type] = true;
-    state.enemyTip = { type, life: 3.6 };
+    if (!state.seenName[def.name]) {
+      state.seenName[def.name] = true;
+      state.enemyTip = { type, life: 3.6 };
+    }
   }
   if (def.boss && level.bossLine) {
     state.banner = { text: level.bossLine, life: 2.4 };
@@ -156,6 +163,7 @@ export function createMatch(level, opts = {}) {
     rewarded: false,
     quiet: !!opts.quiet,
     met: {},
+    seenName: {},
     enemyTip: null,
     guide: showIntro ? null : { life: 6.5 },
   };

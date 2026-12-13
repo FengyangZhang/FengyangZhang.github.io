@@ -24,12 +24,17 @@ const enemies = {
   crab: { name: '发条螃蟹', trait: '跑得飞快', hp: 90, speed: 104, steal: 1, coins: 8, r: 10 },
   clown: { name: '八音盒小丑', trait: '又慢又抗打', hp: 420, speed: 34, steal: 1, coins: 12, r: 13 },
   soldier: { name: '黑兵', trait: '成群结队', hp: 210, speed: 72, steal: 1, coins: 6, r: 10 },
+  /** Early-wave copies. Boss escorts keep the full health above. */
+  crabSoft: { name: '发条螃蟹', trait: '跑得飞快', hp: 81, speed: 104, steal: 1, coins: 8, r: 10, look: 'crab' },
+  clownSoft: { name: '八音盒小丑', trait: '又慢又抗打', hp: 378, speed: 34, steal: 1, coins: 12, r: 13, look: 'clown' },
+  soldierSoft: { name: '黑兵', trait: '成群结队', hp: 189, speed: 72, steal: 1, coins: 6, r: 10, look: 'soldier' },
   dash: { name: '跳蟹', trait: '跟着熊熊冲过来', hp: 70, speed: 130, steal: 1, coins: 3, r: 9, slip: true },
   bear: {
     name: '草莓熊',
     trait: '会给同伴回血，还会叫螃蟹来帮忙',
     hp: 9000,
     speed: 32,
+    stunTaken: 0.82,
     steal: 1,
     coins: 18,
     r: 16,
@@ -111,22 +116,22 @@ export const LEVEL1 = {
     {
       banner: '第1波 · 小螃蟹',
       groups: [
-        { type: 'crab', count: 3, gap: 1.4 },
-        { type: 'crab', count: 3, gap: 1.15, pause: 2.6 },
+        { type: 'crabSoft', count: 3, gap: 1.4 },
+        { type: 'crabSoft', count: 3, gap: 1.15, pause: 2.6 },
       ],
     },
     {
       banner: '第2波 · 小丑',
       groups: [
-        { type: 'clown', count: 1, gap: 0.2 },
-        { type: 'clown', count: 1, gap: 0.2, pause: 4.2 },
+        { type: 'clownSoft', count: 1, gap: 0.2 },
+        { type: 'clownSoft', count: 1, gap: 0.2, pause: 4.2 },
       ],
     },
     {
       banner: '第3波 · 小兵',
       groups: [
-        { type: 'soldier', count: 3, gap: 0.55 },
-        { type: 'soldier', count: 3, gap: 0.5, pause: 2.6 },
+        { type: 'soldierSoft', count: 3, gap: 0.55 },
+        { type: 'soldierSoft', count: 3, gap: 0.5, pause: 2.6 },
       ],
     },
     {
@@ -237,8 +242,10 @@ export const LEVEL2 = {
   ],
   enemies: {
     runner: { name: '跑跑', trait: '跑得飞快', hp: 115, speed: 120, steal: 1, coins: 7, r: 9, slip: true },
-    hug: { name: '墩墩', trait: '抱着积木，又慢又结实', hp: 640, speed: 28, steal: 1, coins: 12, r: 13, armor: 0.74 },
+    hug: { name: '墩墩', trait: '抱着积木，又慢又结实', hp: 576, speed: 28, steal: 1, coins: 12, r: 13, armor: 0.74 },
     line: { name: '排排', trait: '成群结队', hp: 280, speed: 66, steal: 1, coins: 7, r: 11 },
+    runnerSoft: { name: '跑跑', trait: '跑得飞快', hp: 104, speed: 120, steal: 1, coins: 7, r: 9, slip: true, look: 'runner' },
+    lineSoft: { name: '排排', trait: '成群结队', hp: 252, speed: 66, steal: 1, coins: 7, r: 11, look: 'line' },
     teach: {
       name: '老师',
       trait: '吹哨子给小朋友加油，还会再叫人来',
@@ -260,8 +267,8 @@ export const LEVEL2 = {
     {
       banner: '第1波 · 跑跑',
       groups: [
-        { type: 'runner', count: 3, gap: 1.3 },
-        { type: 'runner', count: 3, gap: 1.1, pause: 2.4 },
+        { type: 'runnerSoft', count: 3, gap: 1.3 },
+        { type: 'runnerSoft', count: 3, gap: 1.1, pause: 2.4 },
       ],
     },
     {
@@ -274,8 +281,8 @@ export const LEVEL2 = {
     {
       banner: '第3波 · 排排',
       groups: [
-        { type: 'line', count: 3, gap: 0.55 },
-        { type: 'line', count: 3, gap: 0.5, pause: 2.5 },
+        { type: 'lineSoft', count: 3, gap: 0.55 },
+        { type: 'lineSoft', count: 3, gap: 0.5, pause: 2.5 },
       ],
     },
     {

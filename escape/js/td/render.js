@@ -492,7 +492,7 @@ function drawHelper(ctx, state, tower, slot, help, level) {
 }
 
 function drawEnemy(ctx, enemy, at, tile, time) {
-  const img = sheets[enemy.type];
+  const img = sheets[enemy.look || enemy.type];
   const height = enemy.boss ? tile * 3.2 : tile * 1.8;
   const floatY = enemy.air ? 10 + Math.sin(time * 7 + enemy.id) * 3 : 0;
   const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 4 : 0;
