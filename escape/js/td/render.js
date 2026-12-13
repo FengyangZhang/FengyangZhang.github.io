@@ -40,7 +40,6 @@ export function loadArt() {
     cake3: 'sprites/td/cake-3.png',
   };
   for (const [id, src] of Object.entries(files)) sheets[id] = load(src);
-  sheets.dash = sheets.crab;
   return sheets;
 }
 
@@ -339,11 +338,11 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
 const CAKE_SCALE = 1;
 const CANDLE_COLORS = ['#f3a0b4', '#7eb6e8', '#e07a68', '#f2c14e', '#9fd4ea'];
 const CANDLE_LAYOUT = {
-  0: [[-22, -17], [-10, -19], [2, -21], [14, -19], [26, -17]],
-  1: [[-8, -17], [2, -19], [12, -21], [20, -19], [28, -16]],
-  2: [[4, -16], [12, -18], [18, -20], [24, -17], [30, -14]],
-  3: [[12, -14], [18, -16], [22, -18], [26, -16], [30, -13]],
-  '-1': [[-16, -8], [-8, -10], [0, -11], [8, -10], [16, -8]],
+  0: [[-26, -11], [-14, -13], [0, -10], [14, -13], [26, -11]],
+  1: [[-6, -12], [6, -14], [16, -12], [24, -11], [32, -9]],
+  2: [[6, -11], [14, -13], [22, -12], [28, -10], [34, -8]],
+  3: [[14, -10], [20, -12], [26, -11], [32, -9], [36, -7]],
+  '-1': [[-18, -6], [-9, -8], [0, -8], [9, -8], [18, -6]],
 };
 
 function candlePower(state, index) {
@@ -401,37 +400,53 @@ function drawCake(ctx, level, state) {
   }
 }
 
+const CANDLE_WAX = {
+  '#f3a0b4': { hi: '#ffe4ec', mid: '#f3a0b4', lo: '#c56b86', line: '#6e3a42' },
+  '#7eb6e8': { hi: '#e7f4ff', mid: '#7eb6e8', lo: '#4d7eae', line: '#3a4e68' },
+  '#e07a68': { hi: '#ffd2c6', mid: '#e07a68', lo: '#a84e42', line: '#6a322c' },
+  '#f2c14e': { hi: '#fff1c4', mid: '#f2c14e', lo: '#c48a2e', line: '#6e4a22' },
+  '#9fd4ea': { hi: '#e9fbff', mid: '#9fd4ea', lo: '#5e98b0', line: '#3c5c68' },
+};
+
 function drawCandle(ctx, x, y, color, power, time, index) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x - 1, y - 14, 3, 14);
-  ctx.fillStyle = '#fff6ee';
-  ctx.fillRect(x - 1, y - 14, 1, 14);
-  ctx.fillStyle = '#5c3a24';
-  ctx.fillRect(x - 1, y - 16, 3, 3);
-  if (power <= 0) return;
-  const flick = 0.78 + 0.22 * Math.sin(time * 17 + index * 1.7);
-  const h = Math.max(6, Math.round((7 + 4 * flick) * power));
-  const tip = y - 16 - h;
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 176, 64, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(x, tip + h * 0.55, 7, h * 0.85, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255, 236, 160, 0.7)';
-  ctx.beginPath();
-  ctx.ellipse(x, tip + h * 0.62, 4, h * 0.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#e07a20';
-  ctx.fillRect(x - 2, tip, 5, h);
-  ctx.fillStyle = '#fff4b0';
-  ctx.fillRect(x - 1, tip + 1, 3, Math.max(4, h - 2));
-  ctx.fillStyle = '#fffef6';
-  ctx.fillRect(x, tip + 2, 1, Math.max(2, Math.round(h * 0.4)));
+  const wax = CANDLE_WAX[color] || CANDLE_WAX['#f2c14e'];
+  const px = Math.round(x);
+  const base = Math.round(y);
+  ctx.fillStyle = 'rgba(62, 24, 18, 0.6)';
+  ctx.fillRect(px - 4, base - 2, 8, 2);
+  ctx.fillStyle = wax.line;
+  ctx.fillRect(px - 3, base - 14, 7, 13);
+  ctx.fillStyle = wax.lo;
+  ctx.fillRect(px - 2, base - 13, 5, 11);
+  ctx.fillStyle = wax.mid;
+  ctx.fillRect(px - 2, base - 13, 5, 3);
+  ctx.fillRect(px - 2, base - 7, 5, 2);
+  ctx.fillStyle = wax.hi;
+  ctx.fillRect(px - 2, base - 13, 2, 10);
+  ctx.fillStyle = '#3a2418';
+  ctx.fillRect(px, base - 16, 1, 3);
+  if (power <= 0) {
+    ctx.fillStyle = '#2a1812';
+    ctx.fillRect(px, base - 16, 1, 1);
+    return;
+  }
+  const flick = Math.sin(time * 17 + index * 1.7) > 0.2 ? 1 : 0;
+  const tip = base - 17 - flick;
+  const glow = power < 1 ? 0.28 : 0.42;
+  ctx.fillStyle = 'rgba(255, 176, 64, ' + glow + ')';
+  ctx.fillRect(px - 2, tip - 1, 5, 6);
+  ctx.fillStyle = 'rgba(255, 236, 170, 0.55)';
+  ctx.fillRect(px - 1, tip, 3, 4);
+  ctx.fillStyle = '#e07020';
+  ctx.fillRect(px - 1, tip + 1, 3, 3);
+  ctx.fillStyle = '#ffd060';
+  ctx.fillRect(px, tip + 1, 1, 3);
+  ctx.fillStyle = '#fff6d0';
+  ctx.fillRect(px, tip, 1, 2);
   if (power < 1) {
-    const spark = Math.sin(time * 28 + index);
+    const spark = Math.sin(time * 28 + index) > 0 ? 2 : -2;
     ctx.fillStyle = '#fff6c0';
-    ctx.fillRect(x + spark * 3, tip - 2, 2, 2);
+    ctx.fillRect(px + spark, tip - 2, 1, 1);
   }
 }
 

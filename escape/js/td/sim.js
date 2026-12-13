@@ -175,9 +175,57 @@ export function dismissIntro(state) {
   state.guide = { life: 6.5 };
 }
 
+function copyTowers(towers) {
+  return towers.map((tower) => ({
+    slotId: tower.slotId,
+    helperId: tower.helperId,
+    rank: tower.rank,
+    cool: 0,
+    pose: 0,
+  }));
+}
+
+function rememberWave(state) {
+  state.waveMark = {
+    wave: state.wave,
+    coins: state.coins,
+    bites: state.bites,
+    towers: copyTowers(state.towers),
+    heroX: state.hero.x,
+    heroY: state.hero.y,
+  };
+}
+
+export function retryWave(state) {
+  const mark = state.waveMark;
+  if (state.phase !== 'lost' || !mark) return false;
+  state.phase = 'build';
+  state.wave = mark.wave;
+  state.coins = mark.coins;
+  state.bites = mark.bites;
+  state.towers = copyTowers(mark.towers);
+  state.hero.x = mark.heroX;
+  state.hero.y = mark.heroY;
+  state.hero.dest = null;
+  state.hero.mark = null;
+  state.hero.path = null;
+  state.hero.cool = 0;
+  state.hero.wind = 0;
+  state.enemies = [];
+  state.shots = [];
+  state.drops = [];
+  state.queue = [];
+  state.fx = [];
+  state.countdown = null;
+  state.banner = { text: '再守这一波', life: 1.2 };
+  state.shake = 0;
+  return true;
+}
+
 export function startWave(state, level) {
   if (state.phase !== 'build') return false;
   if (state.wave >= level.waves.length) return false;
+  rememberWave(state);
   const wave = level.waves[state.wave];
   let when = 0.7;
   state.queue = [];
@@ -515,7 +563,12 @@ export function step(state, level, dt) {
           caught = true;
         }
       }
-      if (caught && tower.cool <= 0) {
+      if (caught && tower.cool <= 0 && stats.damage > 0) {
+        const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
+        if (target) hurt(state, level, target, stats.damage, 0);
+        tower.pose = 0.32;
+        tower.cool = stats.cooldown || 0.9;
+      } else if (caught && tower.cool <= 0) {
         tower.pose = 0.32;
         tower.cool = 0.7;
       }

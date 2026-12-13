@@ -1,4 +1,4 @@
-/** Campaign candles. Mid-wave state is not saved; retry only restarts the level. */
+/** Campaign candles. A failed wave retries that wave; candles are what persist. */
 
 export const SAVE_KEY = 'xingzhu-td-v1';
 export const CANDLE_TOTAL = 5;

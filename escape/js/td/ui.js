@@ -211,8 +211,8 @@ function overlay(model, state) {
     return (
       '<div class="sheet end">' +
         '<h2>蛋糕被吃光啦</h2>' +
-        '<p>再守一次就好。</p>' +
-        '<button class="btn" data-act="retry">再守一次</button>' +
+        '<p>帮手还在，再守这一波。</p>' +
+        '<button class="btn" data-act="retry">重来这一波</button>' +
       '</div>'
     );
   }

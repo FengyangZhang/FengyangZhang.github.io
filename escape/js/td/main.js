@@ -22,6 +22,7 @@ import {
   placeTower,
   sellTower,
   skipBreak,
+  retryWave,
   startWave,
   step,
   upgradeTower,
@@ -191,8 +192,7 @@ app.addEventListener('click', (event) => {
     sellTower(state, level, selected);
     selected = null;
   } else if (act === 'retry') {
-    const keepIntro = false;
-    state = createMatch(level, { intro: keepIntro, lit: litAtStart(progress, level) });
+    retryWave(state);
     selected = null;
     armed = null;
     info = null;
