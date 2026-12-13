@@ -111,6 +111,7 @@ function spawnEnemy(state, level, type, dist) {
     air: !!def.air,
     slip: !!def.slip,
     look: def.look || type,
+    summons: 0,
   };
   state.enemies.push(enemy);
   if (!state.met[type]) {
@@ -540,8 +541,9 @@ export function step(state, level, dt) {
     if (allies.length) {
       for (const ally of allies) ally.hp = Math.min(ally.max, ally.hp + def.heal);
       pushFx(state, { kind: 'heal', x: here.x, y: here.y, life: 0.45 });
-    } else if (level.enemies[def.summon || 'crab']) {
+    } else if (level.enemies[def.summon || 'crab'] && (def.summonCap == null || enemy.summons < def.summonCap)) {
       spawnEnemy(state, level, def.summon || 'crab', Math.max(0, enemy.dist - level.tile * 2));
+      enemy.summons += 1;
     }
     state.events.push({ type: 'roar' });
   }

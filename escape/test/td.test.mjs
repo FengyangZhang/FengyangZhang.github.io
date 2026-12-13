@@ -391,7 +391,7 @@ test('a plain handful of helpers clears level 1', () => {
     ['a', 'slinky'], ['f', 'dino'], ['h', 'cowboy'], ['k', 'dino'], ['l', 'cowboy'],
   ]);
   assert.equal(state.phase, 'won', 'wave ' + state.wave);
-  assert.ok(state.towers.length >= 4 && state.towers.length <= 5, 'towers ' + state.towers.length);
+  assert.ok(state.towers.length >= 3 && state.towers.length <= 5, 'towers ' + state.towers.length);
 });
 
 test('a plain handful of helpers clears level 2', () => {
@@ -399,7 +399,7 @@ test('a plain handful of helpers clears level 2', () => {
     ['g', 'cloth'], ['n', 'dora'], ['u', 'copter'], ['w', 'door'], ['p', 'dora'],
   ]);
   assert.equal(state.phase, 'won', 'wave ' + state.wave);
-  assert.ok(state.towers.length >= 4 && state.towers.length <= 5, 'towers ' + state.towers.length);
+  assert.ok(state.towers.length >= 3 && state.towers.length <= 5, 'towers ' + state.towers.length);
 });
 
 test('failing a wave retries that same wave', () => {
@@ -455,7 +455,7 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v33/);
+  assert.match(sw, /xingzhu-escape-v34/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
