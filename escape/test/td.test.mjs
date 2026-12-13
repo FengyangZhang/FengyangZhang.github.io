@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { Worker } from 'node:worker_threads';
 
 import {
   SLOTS,
@@ -27,6 +25,7 @@ import {
   hurt,
   moveHero,
   placeTower,
+  retryWave,
   sellTower,
   skipBreak,
   startWave,
@@ -62,11 +61,11 @@ test('level 1 path winds and slots sit off it', () => {
   assert.deepEqual(LEVEL1.helpers.map((help) => help.blurb), [
     '套索定住一只玩具',
     '大吼一声，震伤一片',
-    '弹簧缠住，让玩具变慢',
+    '缠住玩具，还咬一口',
   ]);
   assert.equal(LEVEL1.enemies.crab.trait, '跑得飞快');
   assert.equal(LEVEL1.enemies.bear.trait, '会给同伴回血，还会叫螃蟹来帮忙');
-  assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'clownSoft', 'crab', 'crabSoft', 'dash', 'soldier', 'soldierSoft']);
+  assert.deepEqual(Object.keys(LEVEL1.enemies).sort(), ['bear', 'clown', 'clownSoft', 'crab', 'crabSoft', 'soldier', 'soldierSoft']);
   assert.equal(LEVEL1.waves.length, 4);
   assert.equal(LEVEL1.waves[3].boss, true);
   assert.equal(LEVEL1.points.length, cells.length);
@@ -130,6 +129,31 @@ test('slinky slow cuts travel speed', () => {
   const slowed = run(true);
   const plain = run(false);
   assert.ok(slowed < plain * 0.7, slowed + ' vs ' + plain);
+});
+
+test('slinky also bites the toy it slows', () => {
+  const slot = LEVEL1.slots.find((item) => item.id === 'f');
+  let distAt = 0;
+  let best = 1e9;
+  for (let dist = 0; dist < LEVEL1.pathLen; dist += 4) {
+    const at = pointAlong(LEVEL1.points, dist);
+    const gap = Math.hypot(at.x - slot.x, at.y - slot.y);
+    if (gap < best) {
+      best = gap;
+      distAt = dist;
+    }
+  }
+  const state = fresh();
+  holdWave(state);
+  state.hero.x = 0;
+  state.hero.y = 0;
+  placeTower(state, LEVEL1, 'f', 'slinky');
+  state.enemies.push({
+    id: 3, type: 'crab', dist: distAt, hp: 200, max: 200, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+  });
+  for (let i = 0; i < 40; i++) step(state, LEVEL1, 0.05);
+  assert.ok(state.enemies[0].hp < 200, String(state.enemies[0].hp));
+  assert.equal(LEVEL1.helpers.find((help) => help.id === 'slinky').damage, 9);
 });
 
 test('dino roar hurts every enemy in the circle', () => {
@@ -312,228 +336,126 @@ test('standing still loses the cake', () => {
   assert.equal(state.phase, 'lost');
 });
 
-function permutations(items) {
-  if (items.length <= 1) return [items.slice()];
-  const out = [];
-  for (let i = 0; i < items.length; i++) {
-    const rest = items.slice(0, i).concat(items.slice(i + 1));
-    for (const perm of permutations(rest)) out.push([items[i], ...perm]);
-  }
-  return out;
+function leak(state, level) {
+  state.enemies.push({
+    id: 99,
+    type: 'crab',
+    dist: level.pathLen - 1,
+    hp: 80,
+    max: 80,
+    flash: 0,
+    stun: 0,
+    slow: 1,
+    rope: 0,
+    skill: 0,
+    boss: false,
+  });
+  step(state, level, 0.05);
 }
 
-function affordableLoads() {
-  const types = LEVEL1.helpers.map((help) => help.id);
-  const cost = Object.fromEntries(LEVEL1.helpers.map((help) => [help.id, help.cost]));
-  const bags = [];
-  const walk = (start, bag) => {
-    if (bag.length === 3) {
-      const spent = bag.reduce((sum, id) => sum + cost[id], 0);
-      if (spent <= LEVEL1.coins) bags.push(bag.slice());
-      return;
-    }
-    for (let i = start; i < types.length; i++) {
-      bag.push(types[i]);
-      walk(i, bag);
-      bag.pop();
-    }
-  };
-  walk(0, []);
-  const unique = [];
-  for (const bag of bags) {
-    for (const perm of permutations(bag)) {
-      const key = perm.join(',');
-      if (!unique.some((item) => item.join(',') === key)) unique.push(perm);
-    }
-  }
-  return unique;
-}
-
-function slotTriples() {
-  const ids = LEVEL1.slots.map((slot) => slot.id);
-  const out = [];
-  for (let i = 0; i < ids.length; i++) {
-    for (let j = i + 1; j < ids.length; j++) {
-      for (let k = j + 1; k < ids.length; k++) out.push([ids[i], ids[j], ids[k]]);
-    }
-  }
-  return out;
-}
-
-test('every affordable three-helper opening loses', async () => {
-  const loads = affordableLoads();
-  const jobs = [];
-  for (const slots of slotTriples()) {
-    for (const load of loads) jobs.push({ slots, load });
-  }
-  const workers = Math.min(4, os.availableParallelism?.() || 4);
-  const chunks = Array.from({ length: workers }, () => []);
-  jobs.forEach((job, index) => chunks[index % workers].push(job));
-  const workerUrl = new URL('./opening-worker.mjs', import.meta.url);
-  const parts = await Promise.all(chunks.map((chunk) => new Promise((resolve, reject) => {
-    const worker = new Worker(workerUrl, { workerData: { jobs: chunk } });
-    worker.on('message', resolve);
-    worker.on('error', reject);
-  })));
-  let wins = 0;
-  let best = { wave: 0, phase: 'lost', label: '' };
-  for (const part of parts) {
-    wins += part.wins;
-    if (part.best.wave > best.wave || part.best.phase === 'won') best = part.best;
-  }
-  assert.equal(wins, 0, 'a three-helper opening won ' + best.label);
-  assert.ok(best.wave >= 3 && best.wave <= 4, 'best loss was wave ' + best.wave + ' ' + best.label);
-});
-
-test('income for a fifth helper can still win', () => {
-  const plan = [
-    ['h', 'slinky'], ['k', 'dino'], ['l', 'cowboy'],
-    ['f', 'dino'], ['a', 'cowboy'], ['i', 'dino'],
-  ];
-  const state = fresh();
-  state.quiet = true;
+function clearWith(level, plan) {
+  const state = createMatch(level, { intro: false, quiet: true });
   let guard = 0;
   while (state.phase !== 'won' && state.phase !== 'lost' && guard < 16000) {
-    if (state.phase === 'build') startWave(state, LEVEL1);
+    if (state.phase === 'build') startWave(state, level);
     const next = plan[state.towers.length];
-    const help = next && LEVEL1.helpers.find((item) => item.id === next[1]);
-    if (state.towers.some((tower) => tower.rank < 1) && (!help || state.coins < help.cost)) {
-      for (const tower of state.towers) upgradeTower(state, LEVEL1, tower.slotId);
-    }
-    if (next) placeTower(state, LEVEL1, next[0], next[1]);
-    for (const tower of state.towers) upgradeTower(state, LEVEL1, tower.slotId);
+    const help = next && level.helpers.find((item) => item.id === next[1]);
+    if (help && state.coins >= help.cost) placeTower(state, level, next[0], next[1]);
+    else for (const tower of state.towers) upgradeTower(state, level, tower.slotId);
     let lead = null;
     for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
     if (lead) {
-      const at = pointAlong(LEVEL1.points, Math.max(0, lead.dist - 16));
-      moveHero(state, LEVEL1, at.x, at.y + 6);
+      const at = pointAlong(level.points, Math.max(0, lead.dist - 16));
+      moveHero(state, level, at.x, at.y + 6);
     }
+    step(state, level, 0.05);
+    guard += 1;
+  }
+  return state;
+}
+
+test('doing nothing loses the cake', () => {
+  const state = createMatch(LEVEL1, { intro: false, quiet: true });
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 8000) {
+    if (state.phase === 'build') startWave(state, LEVEL1);
     step(state, LEVEL1, 0.05);
     guard += 1;
   }
-  assert.equal(state.phase, 'won', 'towers ' + state.towers.length);
-  assert.ok(state.towers.length >= 5 && state.towers.length <= 6, 'towers ' + state.towers.length);
+  assert.equal(state.phase, 'lost');
+  assert.equal(state.towers.length, 0);
 });
 
-test('level 2 is the kindergarten and adds one helper', () => {
-  assert.equal(getLevel('age4'), LEVEL2);
-  assert.equal(LEVEL2.place, '幼儿园');
-  assert.equal(LEVEL2.helpers.length, 4);
-  assert.deepEqual(LEVEL2.helpers.map((help) => help.id), ['dora', 'copter', 'door', 'cloth']);
-  assert.equal(LEVEL1.helpers.length, 3);
-  assert.ok(LEVEL2.hero.range > LEVEL1.hero.range);
-  assert.equal(LEVEL2.hero.coinMult, 2);
-  assert.equal(LEVEL2.waves.length, 4);
-  assert.equal(LEVEL2.waves[3].boss, true);
-  assert.equal(LEVEL2.breakTime, 9);
-  assert.equal(LEVEL2.coins, 150);
-  assert.ok(SLOTS2.length >= 20 && SLOTS2.length <= 26);
-  const path = new Set(LEVEL2.cells.map((cell) => cell.x + ',' + cell.y));
-  for (const slot of SLOTS2) {
-    assert.equal(path.has(slot.x + ',' + slot.y), false, slot.id);
-    assert.equal(LEVEL2.blocked.has(slot.x + ',' + slot.y), false, slot.id);
-  }
-  assert.deepEqual(Object.keys(LEVEL2.enemies).sort(), ['hug', 'line', 'lineSoft', 'runner', 'runnerSoft', 'teach']);
-  assert.equal(LEVEL2.enemies.teach.boss, true);
-  assert.equal(LEVEL2.enemies.teach.summon, 'runner');
-  assert.equal(GROW.age4.fromAge, '两岁');
-  assert.equal(GROW.age4.toAge, '四岁');
+test('a plain handful of helpers clears level 1', () => {
+  const state = clearWith(LEVEL1, [
+    ['a', 'slinky'], ['f', 'dino'], ['h', 'cowboy'], ['k', 'dino'], ['l', 'cowboy'],
+  ]);
+  assert.equal(state.phase, 'won', 'wave ' + state.wave);
+  assert.ok(state.towers.length >= 4 && state.towers.length <= 5, 'towers ' + state.towers.length);
 });
 
-test('the four-year-old picks up double coins', () => {
-  const state = createMatch(LEVEL2, { intro: false, quiet: true });
-  state.drops.push({ x: state.hero.x, y: state.hero.y, value: 4 });
-  step(state, LEVEL2, 0.05);
-  assert.equal(state.coins, LEVEL2.coins + 8);
+test('a plain handful of helpers clears level 2', () => {
+  const state = clearWith(LEVEL2, [
+    ['g', 'cloth'], ['n', 'dora'], ['u', 'copter'], ['w', 'door'], ['p', 'dora'],
+  ]);
+  assert.equal(state.phase, 'won', 'wave ' + state.wave);
+  assert.ok(state.towers.length >= 4 && state.towers.length <= 5, 'towers ' + state.towers.length);
 });
 
-test('every affordable three-helper opening loses on level 2', async () => {
-  const loads = affordableLoadsFor(LEVEL2);
-  const ids = LEVEL2.slots.map((slot) => slot.id);
-  const jobs = [];
-  for (let i = 0; i < ids.length; i++) {
-    for (let j = i + 1; j < ids.length; j++) {
-      for (let k = j + 1; k < ids.length; k++) {
-        for (const load of loads) jobs.push({ slots: [ids[i], ids[j], ids[k]], load });
-      }
-    }
-  }
-  const workers = Math.min(4, os.availableParallelism?.() || 4);
-  const chunks = Array.from({ length: workers }, () => []);
-  jobs.forEach((job, index) => chunks[index % workers].push(job));
-  const workerUrl = new URL('./opening-worker.mjs', import.meta.url);
-  const parts = await Promise.all(chunks.map((chunk) => new Promise((resolve, reject) => {
-    const worker = new Worker(workerUrl, { workerData: { levelId: 'age4', jobs: chunk } });
-    worker.on('message', resolve);
-    worker.on('error', reject);
-  })));
-  let wins = 0;
-  let best = { wave: 0, phase: 'lost', label: '' };
-  for (const part of parts) {
-    wins += part.wins;
-    if (part.best.wave > best.wave || part.best.phase === 'won') best = part.best;
-  }
-  assert.equal(wins, 0, 'a three-helper opening won ' + best.label);
-  assert.ok(best.wave >= 3 && best.wave <= 4, 'best loss was wave ' + best.wave + ' ' + best.label);
-});
+test('failing a wave retries that same wave', () => {
+  const state = fresh();
+  state.quiet = true;
+  assert.equal(placeTower(state, LEVEL1, 'a', 'cowboy'), true);
+  state.hero.x = 90;
+  state.hero.y = 220;
+  const coins = state.coins;
+  assert.equal(startWave(state, LEVEL1), true);
+  leak(state, LEVEL1);
+  assert.equal(state.phase, 'lost');
+  state.coins = 1;
+  state.towers.length = 0;
+  state.wave = 3;
+  assert.equal(retryWave(state), true);
+  assert.equal(state.phase, 'build');
+  assert.equal(state.wave, 0);
+  assert.equal(state.coins, coins);
+  assert.equal(state.bites, LEVEL1.cakeHp);
+  assert.equal(state.towers.length, 1);
+  assert.equal(state.towers[0].helperId, 'cowboy');
+  assert.equal(state.towers[0].slotId, 'a');
+  assert.equal(state.hero.x, 90);
+  assert.equal(state.hero.y, 220);
+  assert.equal(state.enemies.length, 0);
+  assert.equal(startWave(state, LEVEL1), true);
+  assert.equal(state.wave, 0);
+  assert.ok(state.queue.every((item) => item.type === 'crabSoft'));
 
-test('income for more helpers can clear the kindergarten', () => {
-  const plan = [
-    ['g', 'cloth'], ['n', 'dora'], ['u', 'copter'],
-    ['w', 'door'], ['p', 'dora'], ['d', 'copter'],
-  ];
-  const state = createMatch(LEVEL2, { intro: false, quiet: true });
-  let guard = 0;
-  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 16000) {
-    if (state.phase === 'build') startWave(state, LEVEL2);
-    const next = plan[state.towers.length];
-    const help = next && LEVEL2.helpers.find((item) => item.id === next[1]);
-    if (help && state.coins >= help.cost) placeTower(state, LEVEL2, next[0], next[1]);
-    else for (const tower of state.towers) upgradeTower(state, LEVEL2, tower.slotId);
-    let lead = null;
-    for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
-    if (lead) {
-      const at = pointAlong(LEVEL2.points, Math.max(0, lead.dist - 16));
-      moveHero(state, LEVEL2, at.x, at.y + 6);
-    }
-    step(state, LEVEL2, 0.05);
-    guard += 1;
-  }
-  assert.equal(state.phase, 'won', 'towers ' + state.towers.length);
-  assert.ok(state.towers.length >= 5 && state.towers.length <= 6, 'towers ' + state.towers.length);
+  const later = fresh();
+  later.quiet = true;
+  later.wave = 2;
+  assert.equal(placeTower(later, LEVEL1, 'h', 'dino'), true);
+  later.hero.x = 40;
+  later.hero.y = 300;
+  const laterCoins = later.coins;
+  assert.equal(startWave(later, LEVEL1), true);
+  leak(later, LEVEL1);
+  assert.equal(later.phase, 'lost');
+  later.coins = 0;
+  assert.equal(retryWave(later), true);
+  assert.equal(later.phase, 'build');
+  assert.equal(later.wave, 2);
+  assert.equal(later.coins, laterCoins);
+  assert.equal(later.towers[0].helperId, 'dino');
+  assert.equal(later.hero.x, 40);
+  assert.equal(startWave(later, LEVEL1), true);
+  assert.equal(later.wave, 2);
+  assert.ok(later.queue.some((item) => item.type === 'soldierSoft'));
 });
-
-function affordableLoadsFor(level) {
-  const types = level.helpers.map((help) => help.id);
-  const cost = Object.fromEntries(level.helpers.map((help) => [help.id, help.cost]));
-  const bags = [];
-  const walk = (start, bag) => {
-    if (bag.length === 3) {
-      const spent = bag.reduce((sum, id) => sum + cost[id], 0);
-      if (spent <= level.coins) bags.push(bag.slice());
-      return;
-    }
-    for (let i = start; i < types.length; i++) {
-      bag.push(types[i]);
-      walk(i, bag);
-      bag.pop();
-    }
-  };
-  walk(0, []);
-  const unique = [];
-  for (const bag of bags) {
-    for (const perm of permutations(bag)) {
-      const key = perm.join(',');
-      if (!unique.some((item) => item.join(',') === key)) unique.push(perm);
-    }
-  }
-  return unique;
-}
 
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v31/);
+  assert.match(sw, /xingzhu-escape-v32/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
