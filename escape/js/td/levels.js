@@ -21,13 +21,13 @@ const cells = tracePath(WAYPOINTS);
 const points = pathPoints(cells);
 
 const enemies = {
-  crab: { name: '发条螃蟹', trait: '跑得飞快', hp: 55, speed: 85, steal: 1, coins: 8, r: 10 },
-  clown: { name: '八音盒小丑', trait: '又慢又抗打', hp: 420, speed: 28, steal: 1, coins: 12, r: 13 },
-  soldier: { name: '黑兵', trait: '成群结队', hp: 125, speed: 59, steal: 1, coins: 6, r: 10 },
+  crab: { name: '发条螃蟹', trait: '跑得飞快', hp: 55, speed: 85, steal: 1, coins: 10, r: 10 },
+  clown: { name: '八音盒小丑', trait: '又慢又抗打', hp: 420, speed: 28, steal: 1, coins: 14, r: 13 },
+  soldier: { name: '黑兵', trait: '成群结队', hp: 125, speed: 59, steal: 1, coins: 7, r: 10 },
   /** Early-wave copies. Boss escorts keep the full health above. */
-  crabSoft: { name: '发条螃蟹', trait: '跑得飞快', hp: 81, speed: 104, steal: 1, coins: 8, r: 10, look: 'crab' },
-  clownSoft: { name: '八音盒小丑', trait: '又慢又抗打', hp: 378, speed: 34, steal: 1, coins: 12, r: 13, look: 'clown' },
-  soldierSoft: { name: '黑兵', trait: '成群结队', hp: 189, speed: 72, steal: 1, coins: 6, r: 10, look: 'soldier' },
+  crabSoft: { name: '发条螃蟹', trait: '跑得飞快', hp: 81, speed: 104, steal: 1, coins: 10, r: 10, look: 'crab' },
+  clownSoft: { name: '八音盒小丑', trait: '又慢又抗打', hp: 378, speed: 34, steal: 1, coins: 14, r: 13, look: 'clown' },
+  soldierSoft: { name: '黑兵', trait: '成群结队', hp: 189, speed: 72, steal: 1, coins: 7, r: 10, look: 'soldier' },
   bear: {
     name: '草莓熊',
     trait: '会给同伴回血，还会叫螃蟹来帮忙',
@@ -35,7 +35,7 @@ const enemies = {
     speed: 26,
     summonCap: 2,
     steal: 1,
-    coins: 18,
+    coins: 21,
     r: 16,
     boss: true,
     period: 5.2,
@@ -238,18 +238,18 @@ export const LEVEL2 = {
     },
   ],
   enemies: {
-    runner: { name: '跑跑', trait: '跑得飞快', hp: 70, speed: 98, steal: 1, coins: 7, r: 9, slip: true },
-    hug: { name: '墩墩', trait: '抱着积木，又慢又结实', hp: 576, speed: 28, steal: 1, coins: 12, r: 13, armor: 0.74 },
-    line: { name: '排排', trait: '成群结队', hp: 165, speed: 54, steal: 1, coins: 7, r: 11 },
-    runnerSoft: { name: '跑跑', trait: '跑得飞快', hp: 104, speed: 120, steal: 1, coins: 7, r: 9, slip: true, look: 'runner' },
-    lineSoft: { name: '排排', trait: '成群结队', hp: 252, speed: 66, steal: 1, coins: 7, r: 11, look: 'line' },
+    runner: { name: '跑跑', trait: '跑得飞快', hp: 70, speed: 98, steal: 1, coins: 9, r: 9, slip: true },
+    hug: { name: '墩墩', trait: '抱着积木，又慢又结实', hp: 576, speed: 28, steal: 1, coins: 14, r: 13, armor: 0.74 },
+    line: { name: '排排', trait: '成群结队', hp: 165, speed: 54, steal: 1, coins: 9, r: 11 },
+    runnerSoft: { name: '跑跑', trait: '跑得飞快', hp: 104, speed: 120, steal: 1, coins: 9, r: 9, slip: true, look: 'runner' },
+    lineSoft: { name: '排排', trait: '成群结队', hp: 252, speed: 66, steal: 1, coins: 9, r: 11, look: 'line' },
     teach: {
       name: '老师',
       trait: '吹哨子给小朋友加油，还会再叫人来',
       hp: 3500,
       speed: 25,
       steal: 1,
-      coins: 18,
+      coins: 21,
       r: 18,
       boss: true,
       period: 22,

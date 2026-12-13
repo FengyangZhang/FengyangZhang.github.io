@@ -31,6 +31,7 @@ import {
   startWave,
   step,
   upgradeTower,
+  useSkill,
 } from '../js/td/sim.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -122,6 +123,73 @@ test('a boss hold is short and cannot be chained', () => {
   while (bear.holdImmune > 0) step(state, LEVEL1, 0.05);
   hurt(state, LEVEL1, bear, 0, 1);
   assert.ok(bear.stun > 0.3 && bear.stun < 0.45, String(bear.stun));
+});
+
+test('coin rewards are about 15 percent higher', () => {
+  assert.equal(LEVEL1.coins, 150);
+  assert.equal(LEVEL2.coins, 150);
+  assert.equal(LEVEL1.enemies.crabSoft.coins, 10);
+  assert.equal(LEVEL1.enemies.soldier.coins, 7);
+  assert.equal(LEVEL1.enemies.soldierSoft.coins, 7);
+  assert.equal(LEVEL1.enemies.clownSoft.coins, 14);
+  assert.equal(LEVEL1.enemies.bear.coins, 21);
+  assert.equal(LEVEL2.enemies.runner.coins, 9);
+  assert.equal(LEVEL2.enemies.runnerSoft.coins, 9);
+  assert.equal(LEVEL2.enemies.line.coins, 9);
+  assert.equal(LEVEL2.enemies.lineSoft.coins, 9);
+  assert.equal(LEVEL2.enemies.hug.coins, 14);
+  assert.equal(LEVEL2.enemies.teach.coins, 21);
+});
+
+test('the girl skill freezes a boss for 3 seconds', () => {
+  const state = fresh();
+  state.quiet = true;
+  holdWave(state);
+  state.enemies.push({
+    id: 8, type: 'bear', dist: 40, hp: 500, max: 500, flash: 0, stun: 0, rope: 0, slow: 1, skill: 30, boss: true, holdImmune: 3, summons: 0, ice: 0,
+  });
+  const bear = state.enemies[0];
+  assert.equal(useSkill(state), true);
+  assert.equal(bear.holdImmune, 0);
+  assert.ok(bear.stun >= 2.9, String(bear.stun));
+  const held = bear.dist;
+  for (let i = 0; i < 50; i++) step(state, LEVEL1, 0.05);
+  assert.equal(bear.dist, held);
+  assert.equal(useSkill(state), false);
+  for (let i = 0; i < 20; i++) step(state, LEVEL1, 0.05);
+  assert.equal(state.skill, 'spent');
+  assert.ok(bear.dist > held);
+  assert.equal(useSkill(state), false);
+});
+
+test('a wave retry restores the skill charge from before that wave', () => {
+  const state = fresh();
+  state.quiet = true;
+  assert.equal(useSkill(state), false);
+  assert.equal(startWave(state, LEVEL1), true);
+  state.enemies.push({
+    id: 3, type: 'crab', dist: 10, hp: 40, max: 40, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+  });
+  assert.equal(useSkill(state), true);
+  state.enemies.push({
+    id: 4, type: 'crab', dist: LEVEL1.pathLen, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false,
+  });
+  step(state, LEVEL1, 0.05);
+  assert.equal(state.phase, 'lost');
+  assert.equal(retryWave(state), true);
+  assert.equal(state.skill, 'ready');
+  assert.equal(state.phase, 'build');
+
+  const later = fresh();
+  later.quiet = true;
+  later.skill = 'spent';
+  assert.equal(startWave(later, LEVEL1), true);
+  later.enemies.push({
+    id: 5, type: 'crab', dist: LEVEL1.pathLen, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false,
+  });
+  step(later, LEVEL1, 0.05);
+  assert.equal(retryWave(later), true);
+  assert.equal(later.skill, 'spent');
 });
 
 test('slinky slow cuts travel speed', () => {
@@ -478,7 +546,7 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v36/);
+  assert.match(sw, /xingzhu-escape-v37/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [

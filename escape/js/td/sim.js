@@ -171,6 +171,8 @@ export function createMatch(level, opts = {}) {
     quiet: !!opts.quiet,
     met: {},
     seenName: {},
+    skill: 'ready',
+    skillLeft: 0,
     enemyTip: null,
     guide: showIntro ? null : { life: 6.5 },
   };
@@ -200,7 +202,30 @@ function rememberWave(state) {
     towers: copyTowers(state.towers),
     heroX: state.hero.x,
     heroY: state.hero.y,
+    skill: state.skill,
+    skillLeft: state.skillLeft,
   };
+}
+
+export const SKILL_FREEZE = 3;
+
+function freezeField(state) {
+  for (const enemy of state.enemies) {
+    enemy.ice = 1;
+    enemy.holdImmune = 0;
+    enemy.stun = Math.max(enemy.stun, state.skillLeft);
+    enemy.rope = Math.max(enemy.rope || 0, state.skillLeft);
+  }
+}
+
+export function useSkill(state) {
+  if (!state || state.phase !== 'wave' || state.skill !== 'ready') return false;
+  state.skill = 'busy';
+  state.skillLeft = SKILL_FREEZE;
+  freezeField(state);
+  pushFx(state, { kind: 'freeze', life: 0.45 });
+  state.events.push({ type: 'skill' });
+  return true;
 }
 
 export function retryWave(state) {
@@ -226,6 +251,8 @@ export function retryWave(state) {
   state.countdown = null;
   state.banner = { text: '再守这一波', life: 1.2 };
   state.shake = 0;
+  state.skill = mark.skill;
+  state.skillLeft = mark.skillLeft;
   return true;
 }
 
@@ -527,6 +554,15 @@ export function step(state, level, dt) {
   const due = state.queue.filter((item) => item.in <= 0);
   state.queue = state.queue.filter((item) => item.in > 0);
   for (const item of due) spawnEnemy(state, level, item.type, 0);
+
+  if (state.skill === 'busy') {
+    state.skillLeft = Math.max(0, state.skillLeft - dt);
+    if (state.skillLeft > 0) freezeField(state);
+    else {
+      state.skill = 'spent';
+      for (const enemy of state.enemies) enemy.ice = 0;
+    }
+  }
 
   for (const enemy of state.enemies) {
     enemy.flash = Math.max(0, enemy.flash - dt);
