@@ -101,6 +101,29 @@ test('a lasso stun holds an enemy still', () => {
   assert.ok(state.enemies[0].stun > 0);
 });
 
+test('a boss hold is short and cannot be chained', () => {
+  const state = fresh();
+  holdWave(state);
+  state.enemies.push({
+    id: 8, type: 'bear', dist: 80, hp: 800, max: 800, flash: 0, stun: 0, rope: 0, slow: 1, skill: 9, boss: true, holdImmune: 0, summons: 0,
+  });
+  const bear = state.enemies[0];
+  hurt(state, LEVEL1, bear, 0, 1);
+  assert.ok(bear.stun > 0.3 && bear.stun < 0.45, String(bear.stun));
+  const held = bear.dist;
+  step(state, LEVEL1, 0.05);
+  assert.equal(bear.dist, held);
+  while (bear.stun > 0) step(state, LEVEL1, 0.05);
+  const walked = bear.dist;
+  hurt(state, LEVEL1, bear, 0, 1);
+  assert.equal(bear.stun, 0);
+  step(state, LEVEL1, 0.05);
+  assert.ok(bear.dist > walked);
+  while (bear.holdImmune > 0) step(state, LEVEL1, 0.05);
+  hurt(state, LEVEL1, bear, 0, 1);
+  assert.ok(bear.stun > 0.3 && bear.stun < 0.45, String(bear.stun));
+});
+
 test('slinky slow cuts travel speed', () => {
   const slot = LEVEL1.slots.find((item) => item.id === 'f');
   let distAt = 0;
@@ -455,7 +478,7 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v35/);
+  assert.match(sw, /xingzhu-escape-v36/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [

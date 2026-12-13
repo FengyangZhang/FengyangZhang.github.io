@@ -1,5 +1,5 @@
 /* Offline cache for /escape/ only. Bump CACHE when assets change. */
-const CACHE = 'xingzhu-escape-v35';
+const CACHE = 'xingzhu-escape-v36';
 
 const ASSETS = [
   './',

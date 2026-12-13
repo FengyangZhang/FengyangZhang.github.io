@@ -85,14 +85,19 @@ export function hurt(state, level, enemy, amount, stun = 0) {
     pushFx(state, { kind: 'puff', x: at.x, y: at.y - 8, life: 0.22 });
     state.events.push({ type: 'hit' });
   }
-  if (stun > 0) {
-    const applied = stun * (def?.stunTaken ?? 1);
+  if (stun > 0 && !(enemy.boss && (enemy.holdImmune || 0) > 0)) {
+    const applied = enemy.boss ? stun * BOSS_HOLD : stun * (def?.stunTaken ?? 1);
     if (applied > 0) {
       enemy.stun = Math.max(enemy.stun, applied);
       enemy.rope = Math.max(enemy.rope || 0, applied);
     }
   }
 }
+
+/** Bosses take a short hold, then walk free before they can be held again. */
+const BOSS_HOLD = 0.38;
+const BOSS_HOLD_IMMUNE = 3;
+const BOSS_SLOW_FLOOR = 0.5;
 
 function spawnEnemy(state, level, type, dist) {
   const def = level.enemies[type];
@@ -112,6 +117,7 @@ function spawnEnemy(state, level, type, dist) {
     slip: !!def.slip,
     look: def.look || type,
     summons: 0,
+    holdImmune: 0,
   };
   state.enemies.push(enemy);
   if (!state.met[type]) {
@@ -524,8 +530,11 @@ export function step(state, level, dt) {
 
   for (const enemy of state.enemies) {
     enemy.flash = Math.max(0, enemy.flash - dt);
+    const wasHeld = enemy.stun > 0;
     enemy.stun = Math.max(0, enemy.stun - dt);
     enemy.rope = Math.max(0, (enemy.rope || 0) - dt);
+    if (enemy.boss && wasHeld && enemy.stun <= 0) enemy.holdImmune = BOSS_HOLD_IMMUNE;
+    if ((enemy.holdImmune || 0) > 0) enemy.holdImmune = Math.max(0, enemy.holdImmune - dt);
     enemy.slow = 1;
     if (!enemy.boss) continue;
     const def = level.enemies[enemy.type];
@@ -560,7 +569,8 @@ export function step(state, level, dt) {
         const at = enemyPos(level, enemy);
         if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) {
           const resist = enemy.air || enemy.slip;
-          const slow = resist ? 1 - (1 - stats.slow) * 0.35 : stats.slow;
+          let slow = resist ? 1 - (1 - stats.slow) * 0.35 : stats.slow;
+          if (enemy.boss) slow = Math.max(slow, BOSS_SLOW_FLOOR);
           enemy.slow = Math.min(enemy.slow, slow);
           caught = true;
         }
