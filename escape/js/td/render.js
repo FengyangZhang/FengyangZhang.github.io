@@ -321,6 +321,9 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.font = '10px Fusion Pixel, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('好啦', fx.x, fx.y - 18);
+    } else if (fx.kind === 'freeze') {
+      ctx.fillStyle = 'rgba(186, 230, 255, ' + (0.35 * fx.life / 0.45).toFixed(3) + ')';
+      ctx.fillRect(0, 0, level.mapW, level.mapH);
     }
   }
 
@@ -520,6 +523,14 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   if (enemy.flash > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.fillRect(at.x - height * 0.28, foot - height * 0.72, height * 0.56, height * 0.18);
+  }
+  if (enemy.ice) {
+    ctx.fillStyle = 'rgba(170, 220, 255, 0.42)';
+    ctx.fillRect(at.x - height * 0.34, foot - height, height * 0.68, height);
+    ctx.fillStyle = '#f4fbff';
+    ctx.fillRect(at.x - 3, foot - height - 4, 2, 2);
+    ctx.fillRect(at.x + 4, foot - height + 2, 2, 2);
+    ctx.fillRect(at.x - 1, foot - height * 0.45, 2, 2);
   }
   if (enemy.stun > 0 || enemy.rope > 0) {
     ctx.strokeStyle = '#e7c48a';

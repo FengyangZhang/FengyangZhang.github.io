@@ -65,6 +65,7 @@ export function createUI(root) {
       info: model.info ? model.info.kind + model.info.id : '',
       enemyTip: model.state?.enemyTip?.type || '',
       guide: model.state?.guide ? 1 : 0,
+      skill: (model.state?.skill || '') + ':' + Math.ceil((model.state?.skillLeft || 0) * 10),
     });
     if (next === key) return;
     key = next;
@@ -79,7 +80,21 @@ function view(model) {
   if (model.screen === 'grow') return growView(model);
   const state = model.state;
   const level = model.level;
-  return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + dock(model, state, level) + infoCard(model) + overlay(model, state);
+  return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + skillButton(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state);
+}
+
+function skillButton(level, state) {
+  if (!state || state.phase === 'intro' || state.phase === 'won' || state.phase === 'lost') return '';
+  const face = level.heroSprite === 'girl4' ? 'sprites/td/girl4.png' : 'sprites/td/toddler-idle.png';
+  const busy = state.skill === 'busy';
+  const spent = state.skill === 'spent';
+  const ready = state.skill === 'ready' && state.phase === 'wave';
+  const cls = busy ? 'busy' : spent ? 'spent' : ready ? 'ready' : 'wait';
+  const portion = busy ? Math.max(0, state.skillLeft / 3) : 0;
+  return '<button class="skill ' + cls + '" data-act="skill"' + (ready ? '' : ' disabled') + ' aria-label="定身">' +
+    (busy ? '<i class="ring" style="--p:' + portion.toFixed(3) + '"></i>' : '') +
+    '<img src="' + face + '" alt="">' +
+    '<span>' + (spent ? '用过' : '定身') + '</span></button>';
 }
 
 function guide(state, level) {

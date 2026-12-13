@@ -24,6 +24,7 @@ import {
   skipBreak,
   retryWave,
   startWave,
+  useSkill,
   step,
   upgradeTower,
 } from './sim.js';
@@ -167,6 +168,8 @@ app.addEventListener('click', (event) => {
   if (act === 'talk') {
     if (state.line < level.intro.length - 1) state.line += 1;
     else dismissIntro(state);
+  } else if (act === 'skill') {
+    useSkill(state);
   } else if (act === 'wave') {
     armed = null;
     if (state.countdown != null) skipBreak(state, level);
