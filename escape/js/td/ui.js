@@ -26,6 +26,12 @@ function portrait(who) {
     '竹蜻蜓': 'sprites/td/copter.png',
     '任意门': 'sprites/td/door.png',
     '时光巾': 'sprites/td/cloth.png',
+    '巫师同学': 'sprites/td/pupil.png',
+    '猫头鹰': 'sprites/td/owl.png',
+    '魔法扫帚': 'sprites/td/broom.png',
+    '坩埚': 'sprites/td/pot.png',
+    '时间沙漏': 'sprites/td/glass.png',
+    '黑袍大巫师': 'sprites/td/arch.png',
     '草莓熊': 'sprites/td/bear.png',
     '老师': 'sprites/td/teach.png',
     '小小烛': 'sprites/toddler-portrait.png',
@@ -85,7 +91,11 @@ function view(model) {
 
 function skillButton(level, state) {
   if (!state || state.phase === 'intro' || state.phase === 'won' || state.phase === 'lost') return '';
-  const face = level.heroSprite === 'girl4' ? 'sprites/td/girl4.png' : 'sprites/td/toddler-idle.png';
+  const faces = {
+    girl4: 'sprites/td/girl4.png',
+    girl8: 'sprites/td/girl8.png',
+  };
+  const face = faces[level.heroSprite] || 'sprites/td/toddler-idle.png';
   const busy = state.skill === 'busy';
   const spent = state.skill === 'spent';
   const ready = state.skill === 'ready' && state.phase === 'wave';

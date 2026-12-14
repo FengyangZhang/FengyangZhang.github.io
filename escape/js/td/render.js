@@ -34,6 +34,17 @@ export function loadArt() {
     hug: 'sprites/td/hug.png',
     line: 'sprites/td/line.png',
     teach: 'sprites/td/teach.png',
+    map3: 'sprites/td/map3.png',
+    girl8: 'sprites/td/girl8.png',
+    pupil: 'sprites/td/pupil.png',
+    owl: 'sprites/td/owl.png',
+    broom: 'sprites/td/broom.png',
+    pot: 'sprites/td/pot.png',
+    glass: 'sprites/td/glass.png',
+    robe: 'sprites/td/robe.png',
+    troll: 'sprites/td/troll.png',
+    ghost: 'sprites/td/ghost.png',
+    arch: 'sprites/td/arch.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -257,7 +268,12 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
       : 0;
     const sy = shot.y - hop;
-    if (shot.kind === 'lasso') {
+    if (shot.kind === 'bolt' || shot.kind === 'owl') {
+      ctx.fillStyle = shot.kind === 'owl' ? '#c4843a' : '#f2d15a';
+      ctx.fillRect(shot.x - 2, sy - 2, 4, 4);
+      ctx.fillStyle = shot.kind === 'owl' ? '#fff6e0' : '#fff8c8';
+      ctx.fillRect(shot.x - 1, sy - 1, 2, 2);
+    } else if (shot.kind === 'lasso') {
       ctx.strokeStyle = '#c47a32';
       ctx.lineWidth = 2;
       ctx.beginPath();
