@@ -1,6 +1,6 @@
 /**
  * One campaign, five birthdays. Later levels are another waypoint list,
- * a background, and one new helper. Only age 2 is built.
+ * a background, and new helpers. Ages 2, 4, and 8 are built.
  */
 
 import {
@@ -16,6 +16,7 @@ import {
   tracePath,
 } from './layout.js';
 import { level2Parts } from './level2.js';
+import { level3Parts } from './level3.js';
 
 const cells = tracePath(WAYPOINTS);
 const points = pathPoints(cells);
@@ -303,6 +304,171 @@ export const LEVEL2 = {
   bossLine: '小朋友们，集合！蛋糕分一块。',
 };
 
+const room3 = level3Parts();
+
+export const LEVEL3 = {
+  id: 'age8',
+  age: 8,
+  name: '八岁',
+  candle: 'age8',
+  mapKey: 'map3',
+  heroSprite: 'girl8',
+  heroSingle: true,
+  mapW: room3.mapW,
+  mapH: room3.mapH,
+  tile: room3.tile,
+  cells: room3.cells,
+  points: room3.points,
+  pathLen: room3.pathLen,
+  slots: room3.slots,
+  blocked: room3.blocked,
+  cake: room3.cake,
+  heroStart: room3.heroStart,
+  cakeHp: 5,
+  coins: 150,
+  breakTime: 9,
+  place: '魔法城堡',
+  winLine: '第三支蜡烛点着了。',
+  guide: ['点地板，她会用小魔杖打过去', '点木头台子放帮手'],
+  pathColors: ['#f4e2b4', '#e6cf96', '#f8e8c4', '#dcc48a', '#f3ddb0', '#c9b07a'],
+  hero: { speed: 258, range: 140, damage: 11, cooldown: 0.44, shotSpeed: 340, coinMult: 2 },
+  helpers: [
+    {
+      id: 'pupil',
+      name: '巫师同学',
+      blurb: '魔杖一点，打中一个',
+      upgradeText: '打得更疼，罩得更远',
+      kind: 'bolt',
+      cost: 50,
+      upgradeCost: 35,
+      range: 104,
+      damage: 20,
+      cooldown: 0.8,
+      shotSpeed: 280,
+      up: { damage: 26, range: 112 },
+    },
+    {
+      id: 'owl',
+      name: '猫头鹰',
+      blurb: '飞得很远，盯住一个',
+      upgradeText: '盯得更远，打得更疼',
+      kind: 'owl',
+      cost: 55,
+      upgradeCost: 40,
+      range: 150,
+      damage: 28,
+      cooldown: 1.2,
+      shotSpeed: 360,
+      up: { damage: 36, range: 164 },
+    },
+    {
+      id: 'broom',
+      name: '魔法扫帚',
+      blurb: '飞过去，定住一个',
+      upgradeText: '定得更久，打得更疼',
+      kind: 'lasso',
+      cost: 50,
+      upgradeCost: 35,
+      range: 118,
+      damage: 20,
+      cooldown: 0.95,
+      stun: 0.7,
+      shotSpeed: 220,
+      up: { damage: 26, stun: 1.05, range: 126 },
+    },
+    {
+      id: 'pot',
+      name: '坩埚',
+      blurb: '药水一溅，伤到一片',
+      upgradeText: '溅得更疼，罩得更宽',
+      kind: 'roar',
+      cost: 55,
+      upgradeCost: 40,
+      range: 66,
+      damage: 20,
+      cooldown: 1.0,
+      up: { damage: 26, range: 74 },
+    },
+    {
+      id: 'glass',
+      name: '时间沙漏',
+      blurb: '把周围的时间变慢',
+      upgradeText: '变得更慢，还轻轻咬一口',
+      kind: 'slow',
+      cost: 45,
+      upgradeCost: 30,
+      range: 88,
+      damage: 10,
+      cooldown: 0.9,
+      slow: 0.6,
+      up: { damage: 14, slow: 0.5, range: 102 },
+    },
+  ],
+  enemies: {
+    robe: { name: '黑袍巫师', trait: '成群结队，会丢小火花', hp: 170, speed: 46, steal: 1, coins: 10, r: 11, look: 'robe' },
+    robeSoft: { name: '黑袍巫师', trait: '成群结队，会丢小火花', hp: 150, speed: 54, steal: 1, coins: 10, r: 11, look: 'robe' },
+    troll: { name: '巨怪', trait: '又慢又结实', hp: 640, speed: 26, steal: 1, coins: 14, r: 14, armor: 0.74 },
+    ghost: { name: '捣蛋幽灵', trait: '飘得飞快', hp: 56, speed: 108, steal: 1, coins: 9, r: 9, air: true, slip: true, look: 'ghost' },
+    ghostSoft: { name: '捣蛋幽灵', trait: '飘得飞快', hp: 88, speed: 136, steal: 1, coins: 9, r: 9, air: true, slip: true, look: 'ghost' },
+    arch: {
+      name: '黑袍大巫师',
+      trait: '会叫幽灵来捣乱',
+      hp: 4200,
+      speed: 22,
+      steal: 1,
+      coins: 21,
+      r: 18,
+      boss: true,
+      period: 22,
+      summonCap: 2,
+      pause: 0,
+      heal: 16,
+      aura: 70,
+      summon: 'ghost',
+    },
+  },
+  waves: [
+    {
+      banner: '第1波 · 黑袍',
+      groups: [
+        { type: 'robeSoft', count: 3, gap: 1.1 },
+        { type: 'robeSoft', count: 2, gap: 1.0, pause: 3.6 },
+      ],
+    },
+    {
+      banner: '第2波 · 巨怪',
+      groups: [
+        { type: 'troll', count: 1, gap: 0.8 },
+        { type: 'troll', count: 1, gap: 0.8, pause: 5.5 },
+      ],
+    },
+    {
+      banner: '第3波 · 幽灵',
+      groups: [
+        { type: 'ghostSoft', count: 3, gap: 2.0 },
+        { type: 'ghostSoft', count: 3, gap: 1.8, pause: 3.4 },
+      ],
+    },
+    {
+      banner: '黑袍大巫师来了',
+      boss: true,
+      groups: [
+        { type: 'ghost', count: 1, gap: 1.8 },
+        { type: 'robe', count: 1, gap: 1.8, pause: 3.5 },
+        { type: 'ghost', count: 1, gap: 1.8, pause: 3.5 },
+        { type: 'robe', count: 1, gap: 1.8, pause: 4.0 },
+        { type: 'arch', count: 1, gap: 0.2, pause: 4.5 },
+        { type: 'ghost', count: 1, gap: 1.8, pause: 3.5 },
+      ],
+    },
+  ],
+  intro: [
+    { who: '巫师同学', text: '八岁啦。黑袍子冲过来要吃蛋糕。' },
+    { who: '巫师同学', text: '点木头台子，把我们放上去。' },
+  ],
+  bossLine: '蛋糕的味道，真甜。让我尝一口。',
+};
+
 /** Shown when the girl steps from one birthday to the next. Later ages can be added here. */
 export const GROW = {
   age4: {
@@ -311,12 +477,18 @@ export const GROW = {
     fromAge: '两岁',
     toAge: '四岁',
   },
+  age8: {
+    from: 'sprites/td/girl4.png',
+    to: 'sprites/td/girl8.png',
+    fromAge: '四岁',
+    toAge: '八岁',
+  },
 };
 
 export const CAMPAIGN = [
   { id: 'age2', age: 2, name: '两岁', candle: 'age2', implemented: true },
   { id: 'age4', age: 4, name: '四岁', candle: 'age4', implemented: true, newHelper: '哆啦A梦' },
-  { id: 'age8', age: 8, name: '八岁', candle: 'age8', implemented: false, newHelper: '新帮手' },
+  { id: 'age8', age: 8, name: '八岁', candle: 'age8', implemented: true, newHelper: '巫师同学' },
   { id: 'age16', age: 16, name: '十六岁', candle: 'age16', implemented: false, newHelper: '新帮手' },
   { id: 'age32', age: 32, name: '三十二岁', candle: 'age32', implemented: false, newHelper: '新帮手' },
 ];
@@ -324,5 +496,6 @@ export const CAMPAIGN = [
 export function getLevel(id) {
   if (id === 'age2') return LEVEL1;
   if (id === 'age4') return LEVEL2;
+  if (id === 'age8') return LEVEL3;
   return null;
 }

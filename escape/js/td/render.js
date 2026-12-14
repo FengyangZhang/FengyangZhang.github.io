@@ -34,6 +34,17 @@ export function loadArt() {
     hug: 'sprites/td/hug.png',
     line: 'sprites/td/line.png',
     teach: 'sprites/td/teach.png',
+    map3: 'sprites/td/map3.png',
+    girl8: 'sprites/td/girl8.png',
+    pupil: 'sprites/td/pupil.png',
+    owl: 'sprites/td/owl.png',
+    broom: 'sprites/td/broom.png',
+    pot: 'sprites/td/pot.png',
+    glass: 'sprites/td/glass.png',
+    robe: 'sprites/td/robe.png',
+    troll: 'sprites/td/troll.png',
+    ghost: 'sprites/td/ghost.png',
+    arch: 'sprites/td/arch.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -257,7 +268,12 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
       : 0;
     const sy = shot.y - hop;
-    if (shot.kind === 'lasso') {
+    if (shot.kind === 'bolt' || shot.kind === 'owl') {
+      ctx.fillStyle = shot.kind === 'owl' ? '#c4843a' : '#f2d15a';
+      ctx.fillRect(shot.x - 2, sy - 2, 4, 4);
+      ctx.fillStyle = shot.kind === 'owl' ? '#fff6e0' : '#fff8c8';
+      ctx.fillRect(shot.x - 1, sy - 1, 2, 2);
+    } else if (shot.kind === 'lasso') {
       ctx.strokeStyle = '#c47a32';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -517,8 +533,12 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   const foot = at.y + tile * 0.42 - floatY - dance;
   blit(ctx, img, at.x, foot, height);
   if (enemy.slow < 0.95) {
-    ctx.fillStyle = 'rgba(90, 150, 230, 0.38)';
-    ctx.fillRect(at.x - height * 0.35, foot - height, height * 0.7, height);
+    ctx.fillStyle = '#7eb6e8';
+    ctx.fillRect(at.x - 5, foot - 3, 3, 2);
+    ctx.fillRect(at.x + 2, foot - 4, 3, 2);
+    ctx.fillStyle = '#f4fbff';
+    ctx.fillRect(at.x - 4, foot - 4, 1, 1);
+    ctx.fillRect(at.x + 3, foot - 5, 1, 1);
   }
   if (enemy.flash > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.72)';

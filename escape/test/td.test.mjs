@@ -12,7 +12,7 @@ import {
   pointAlong,
   tracePath,
 } from '../js/td/layout.js';
-import { CAMPAIGN, GROW, LEVEL1, LEVEL2, getLevel } from '../js/td/levels.js';
+import { CAMPAIGN, GROW, LEVEL1, LEVEL2, LEVEL3, getLevel } from '../js/td/levels.js';
 import { SLOTS2 } from '../js/td/level2.js';
 import {
   blankProgress,
@@ -48,9 +48,9 @@ function holdWave(state) {
 test('level 1 path winds and slots sit off it', () => {
   assert.equal(CAMPAIGN.length, 5);
   assert.deepEqual(CAMPAIGN.map((level) => level.age), [2, 4, 8, 16, 32]);
-  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4']);
+  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4', 'age8']);
   assert.equal(getLevel('age4'), LEVEL2);
-  assert.equal(getLevel('age8'), null);
+  assert.equal(getLevel('age8'), LEVEL3);
   assert.ok(countTurns(WAYPOINTS) >= 8);
   assert.ok(SLOTS.length >= 20 && SLOTS.length <= 26);
   const cells = tracePath(WAYPOINTS);
@@ -493,6 +493,44 @@ test('a plain handful of helpers clears level 2', () => {
   assert.ok(state.towers.length >= 3 && state.towers.length <= 5, 'towers ' + state.towers.length);
 });
 
+test('level 3 is the magic castle', () => {
+  assert.equal(getLevel('age8'), LEVEL3);
+  assert.equal(LEVEL3.place, '魔法城堡');
+  assert.equal(LEVEL3.age, 8);
+  assert.equal(LEVEL3.helpers.length, 5);
+  assert.deepEqual(LEVEL3.helpers.map((help) => help.id), ['pupil', 'owl', 'broom', 'pot', 'glass']);
+  assert.equal(LEVEL3.waves.length, 4);
+  assert.equal(LEVEL3.waves[3].boss, true);
+  assert.equal(LEVEL3.enemies.arch.boss, true);
+  assert.equal(LEVEL3.enemies.arch.summon, 'ghost');
+  assert.equal(LEVEL3.enemies.arch.summonCap, 2);
+  assert.equal(GROW.age8.fromAge, '四岁');
+  assert.equal(GROW.age8.toAge, '八岁');
+  assert.equal(GROW.age8.to, 'sprites/td/girl8.png');
+  const art = new Set(['girl8']);
+  for (const help of LEVEL3.helpers) art.add(help.id);
+  for (const [type, enemy] of Object.entries(LEVEL3.enemies)) art.add(enemy.look || type);
+  for (const wave of LEVEL3.waves) {
+    for (const group of wave.groups) {
+      const enemy = LEVEL3.enemies[group.type];
+      art.add(enemy.look || group.type);
+    }
+  }
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  for (const name of art) {
+    assert.equal(fs.existsSync(path.join(root, 'sprites/td', name + '.png')), true, name);
+    assert.match(sw, new RegExp(name + '\\.png'));
+  }
+});
+
+test('a plain handful of helpers clears level 3', () => {
+  const state = clearWith(LEVEL3, [
+    ['d', 'glass'], ['b', 'owl'], ['h', 'broom'], ['m', 'pot'], ['w', 'pupil'],
+  ]);
+  assert.equal(state.phase, 'won', 'wave ' + state.wave + ' towers ' + state.towers.length);
+  assert.ok(state.towers.length >= 3 && state.towers.length <= 5, 'towers ' + state.towers.length);
+});
+
 test('failing a wave retries that same wave', () => {
   const state = fresh();
   state.quiet = true;
@@ -546,7 +584,12 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v37/);
+  assert.match(sw, /xingzhu-escape-v39/);
+  assert.match(ui, /enemy\.look \|\| type/);
+  assert.match(ui, /enemy\.look \|\| info\.id/);
+  assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  assert.doesNotMatch(render, /slow < 0\.95[\s\S]{0,120}height \* 0\.7/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
@@ -561,6 +604,10 @@ test('service worker caches the tower defense', () => {
     'sprites/td/dora.png',
     'sprites/td/runner.png',
     'sprites/td/teach.png',
+    'js/td/level3.js',
+    'sprites/td/map3.png',
+    'sprites/td/girl8.png',
+    'sprites/td/arch.png',
     'css/game.css',
   ]) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));
