@@ -507,6 +507,20 @@ test('level 3 is the magic castle', () => {
   assert.equal(GROW.age8.fromAge, '四岁');
   assert.equal(GROW.age8.toAge, '八岁');
   assert.equal(GROW.age8.to, 'sprites/td/girl8.png');
+  const art = new Set(['girl8']);
+  for (const help of LEVEL3.helpers) art.add(help.id);
+  for (const [type, enemy] of Object.entries(LEVEL3.enemies)) art.add(enemy.look || type);
+  for (const wave of LEVEL3.waves) {
+    for (const group of wave.groups) {
+      const enemy = LEVEL3.enemies[group.type];
+      art.add(enemy.look || group.type);
+    }
+  }
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  for (const name of art) {
+    assert.equal(fs.existsSync(path.join(root, 'sprites/td', name + '.png')), true, name);
+    assert.match(sw, new RegExp(name + '\\.png'));
+  }
 });
 
 test('a plain handful of helpers clears level 3', () => {
@@ -570,7 +584,12 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v38/);
+  assert.match(sw, /xingzhu-escape-v39/);
+  assert.match(ui, /enemy\.look \|\| type/);
+  assert.match(ui, /enemy\.look \|\| info\.id/);
+  assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  assert.doesNotMatch(render, /slow < 0\.95[\s\S]{0,120}height \* 0\.7/);
   assert.match(sw, /toddler-idle\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [

@@ -198,7 +198,7 @@ function wavePreview(level, state) {
     seen.push(type);
     const enemy = level.enemies[type];
     buttons.push('<button class="preview-enemy" data-act="info" data-kind="enemy" data-id="' + type + '" aria-label="' + esc(enemy.name) + '">' +
-      '<img src="sprites/td/' + type + '.png" alt=""></button>');
+      '<img src="sprites/td/' + (enemy.look || type) + '.png" alt=""></button>');
   }
   return '<div class="preview"><b>' + label + '</b>' + buttons.join('') + '</div>';
 }
@@ -216,7 +216,7 @@ function infoCard(model) {
   }
   const enemy = model.level.enemies[info.id];
   if (!enemy) return '';
-  return '<div class="popover"><img src="sprites/td/' + info.id + '.png" alt=""><b>' + esc(enemy.name) + '</b>' +
+  return '<div class="popover"><img src="sprites/td/' + (enemy.look || info.id) + '.png" alt=""><b>' + esc(enemy.name) + '</b>' +
     '<p>' + esc(enemy.trait) + '</p>' +
     '<button class="btn ghost" data-act="close-info">知道了</button></div>';
 }

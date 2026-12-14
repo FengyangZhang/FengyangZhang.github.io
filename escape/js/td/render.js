@@ -533,8 +533,12 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   const foot = at.y + tile * 0.42 - floatY - dance;
   blit(ctx, img, at.x, foot, height);
   if (enemy.slow < 0.95) {
-    ctx.fillStyle = 'rgba(90, 150, 230, 0.38)';
-    ctx.fillRect(at.x - height * 0.35, foot - height, height * 0.7, height);
+    ctx.fillStyle = '#7eb6e8';
+    ctx.fillRect(at.x - 5, foot - 3, 3, 2);
+    ctx.fillRect(at.x + 2, foot - 4, 3, 2);
+    ctx.fillStyle = '#f4fbff';
+    ctx.fillRect(at.x - 4, foot - 4, 1, 1);
+    ctx.fillRect(at.x + 3, foot - 5, 1, 1);
   }
   if (enemy.flash > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
