@@ -332,7 +332,8 @@ function frame(now) {
   const hudBottom = status ? status.offsetTop + status.offsetHeight : top;
   document.documentElement.style.setProperty('--hud-bottom', hudBottom + 'px');
   document.documentElement.style.setProperty('--dock-reserve', dockReserve + 'px');
-  if (level) mapView = fitMap(view.w, view.h, level, top, bottom);
+  const fitTop = level?.id === 'age32' ? hudBottom : top;
+  if (level) mapView = fitMap(view.w, view.h, level, fitTop, bottom);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
   if (screen === 'play' && level && state) {

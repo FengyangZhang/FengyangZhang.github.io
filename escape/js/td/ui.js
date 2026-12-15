@@ -1,7 +1,7 @@
 /** DOM chrome around the canvas. The fight itself stays on the canvas. */
 
 import { CANDLE_TOTAL } from './progress.js';
-import { CAMPAIGN, GROW } from './levels.js';
+import { CAMPAIGN, GROW, campaignEnding } from './levels.js';
 import { levelSkills } from './sim.js';
 
 function esc(text) {
@@ -36,6 +36,7 @@ function portrait(who) {
     '闺蜜': 'sprites/td/bestie.png',
     '妈妈': 'sprites/td/mom.png',
     '爸爸': 'sprites/td/dad.png',
+    '老公': 'sprites/td/hubby.png',
     '高考大魔王': 'sprites/td/exam.png',
     '黑袍大巫师': 'sprites/td/arch.png',
     '草莓熊': 'sprites/td/bear.png',
@@ -102,6 +103,7 @@ function heroFace(level) {
     girl4: 'sprites/td/girl4.png',
     girl8: 'sprites/td/girl8.png',
     girl16: 'sprites/td/girl16.png',
+    girl32: 'sprites/td/girl32.png',
   };
   return faces[level.heroSprite] || 'sprites/td/toddler-idle.png';
 }
@@ -272,6 +274,19 @@ function overlay(model, state) {
     );
   }
   if (state.phase === 'won') {
+    const ending = campaignEnding(model.level);
+    if (ending) {
+      return (
+        '<div class="sheet end finale">' +
+          '<img class="finale-cake" src="sprites/td/cake-0.png" alt="">' +
+          candles(ending.candles, ending.candles) +
+          '<h2>' + esc(ending.title) + '</h2>' +
+          '<p>' + esc(ending.wish) + '</p>' +
+          '<p>' + esc(ending.note) + '</p>' +
+          '<button class="btn ghost" data-act="title">收下</button>' +
+        '</div>'
+      );
+    }
     const next = nextLevel(model.level);
     const onward = next
       ? '<button class="btn" data-act="next" data-id="' + next.id + '">接着守' + esc(next.name) + '</button>'

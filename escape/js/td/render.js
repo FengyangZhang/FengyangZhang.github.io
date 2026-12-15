@@ -56,6 +56,17 @@ export function loadArt() {
     thief: 'sprites/td/thief.png',
     cut: 'sprites/td/cut.png',
     exam: 'sprites/td/exam.png',
+    map5: 'sprites/td/map5.png',
+    girl32: 'sprites/td/girl32.png',
+    hubby: 'sprites/td/hubby.png',
+    doodle: 'sprites/td/doodle.png',
+    coffee: 'sprites/td/coffee.png',
+    gate: 'sprites/td/gate.png',
+    lunch: 'sprites/td/lunch.png',
+    blame: 'sprites/td/blame.png',
+    meet: 'sprites/td/meet.png',
+    ticket: 'sprites/td/ticket.png',
+    deadline: 'sprites/td/deadline.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -109,6 +120,28 @@ function drawStar(ctx, cx, cy, r, color) {
   }
   ctx.closePath();
   ctx.fill();
+}
+
+const BAY_LABELS = [
+  ['SF', 28, 108],
+  ['Stanford', 8, 232],
+  ['Google', 8, 328],
+  ['Meta', 8, 372],
+  ['Apple', 156, 326],
+  ['San Jose', 262, 236],
+  ['VMware', 262, 392],
+  ['Asana', 8, 424],
+];
+
+function drawBayLabels(ctx) {
+  ctx.font = '8px Fusion Pixel, sans-serif';
+  ctx.textAlign = 'left';
+  for (const [text, x, y] of BAY_LABELS) {
+    ctx.fillStyle = '#fff6e4';
+    ctx.fillText(text, x + 1, y + 1);
+    ctx.fillStyle = '#2c241c';
+    ctx.fillText(text, x, y);
+  }
 }
 
 function drawSlot(ctx, slot, tile, selected, filled) {
@@ -220,6 +253,10 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
 
   const mapImg = sheets[level.mapKey || 'map'];
   if (ready(mapImg)) ctx.drawImage(mapImg, 0, 0, level.mapW, level.mapH);
+  else {
+    ctx.fillStyle = '#c4a06a';
+    ctx.fillRect(0, 0, level.mapW, level.mapH);
+  }
   if (level.id === 'age16') {
     ctx.fillStyle = '#143028';
     ctx.fillRect(28, 146, 46, 18);
@@ -228,10 +265,6 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
     ctx.textAlign = 'left';
     ctx.fillText('高考', 31, 154);
     ctx.fillText('倒计时', 31, 162);
-  }
-  else {
-    ctx.fillStyle = '#c4a06a';
-    ctx.fillRect(0, 0, level.mapW, level.mapH);
   }
 
   const keys = new Set(level.cells.map((cell) => cell.x + ',' + cell.y));
@@ -248,6 +281,7 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
 
   const filled = new Set(state.towers.map((tower) => tower.slotId));
   for (const slot of level.slots) drawSlot(ctx, slot, level.tile, slot.id === selectedId, filled.has(slot.id));
+  if (level.id === 'age32') drawBayLabels(ctx);
   drawPlacementRange(ctx, level, state, selectedId, armedId);
 
   for (const tower of state.towers) {
@@ -560,6 +594,14 @@ function drawHelper(ctx, state, tower, slot, help, level) {
     ctx.drawImage(img, -width / 2, -height, width, height);
   }
   ctx.restore();
+  if ((tower.mute || 0) > 0) {
+    ctx.fillStyle = '#fff6e4';
+    ctx.fillRect(slot.x - 7, slot.y - height - 16, 14, 10);
+    ctx.fillStyle = '#8d2a22';
+    ctx.font = '8px Fusion Pixel, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('会', slot.x, slot.y - height - 8);
+  }
   if (help.kind === 'roar' && pose > 0.12) {
     ctx.fillStyle = '#f4f0e4';
     ctx.fillRect(slot.x - 3, slot.y - height * 0.45, 3, 3);
@@ -574,6 +616,12 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 4 : 0;
   const foot = at.y + tile * 0.42 - floatY - dance;
   blit(ctx, img, at.x, foot, height);
+  if ((enemy.burst || 0) > 0) {
+    ctx.fillStyle = '#6e747c';
+    ctx.fillRect(at.x - 12, foot - height * 0.45, 4, 2);
+    ctx.fillRect(at.x - 16, foot - height * 0.3, 5, 2);
+    ctx.fillRect(at.x + 8, foot - height * 0.55, 4, 2);
+  }
   if (enemy.cloak && !enemy.revealed) {
     ctx.fillStyle = '#2a241c';
     ctx.font = '11px Fusion Pixel, sans-serif';

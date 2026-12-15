@@ -1,6 +1,6 @@
 /**
  * One campaign, five birthdays. Later levels are another waypoint list,
- * a background, and new helpers. Ages 2, 4, 8, and 16 are built.
+ * a background, and new helpers. Ages 2, 4, 8, 16, and 32 are built.
  */
 
 import {
@@ -18,6 +18,7 @@ import {
 import { level2Parts } from './level2.js';
 import { level3Parts } from './level3.js';
 import { level4Parts } from './level4.js';
+import { level5Parts } from './level5.js';
 
 const cells = tracePath(WAYPOINTS);
 const points = pathPoints(cells);
@@ -646,6 +647,230 @@ export const LEVEL4 = {
   bossLine: '倒计时归零。这题的答案，是蛋糕。',
 };
 
+const room5 = level5Parts();
+
+export const LEVEL5 = {
+  id: 'age32',
+  age: 32,
+  name: '三十二岁',
+  candle: 'age32',
+  mapKey: 'map5',
+  heroSprite: 'girl32',
+  heroSingle: true,
+  mapW: room5.mapW,
+  mapH: room5.mapH,
+  tile: room5.tile,
+  cells: room5.cells,
+  points: room5.points,
+  pathLen: room5.pathLen,
+  slots: room5.slots,
+  blocked: room5.blocked,
+  cake: room5.cake,
+  heroStart: room5.heroStart,
+  cakeHp: 5,
+  coins: 150,
+  breakTime: 9,
+  place: '硅谷',
+  winLine: '第五支蜡烛点着了。',
+  guide: ['点地板，她会把工牌扔过去', '点木头台子放帮手'],
+  pathColors: ['#9aa0a6', '#8b9198', '#a8aeb4', '#7e858c', '#b0b6bb', '#9399a0'],
+  hero: { speed: 272, range: 158, damage: 15, cooldown: 0.4, shotSpeed: 380, coinMult: 2 },
+  helpers: [
+    {
+      id: 'hubby',
+      name: '老公',
+      blurb: '陪你打怪',
+      upgradeText: '打得更疼，罩得更远',
+      kind: 'bolt',
+      cost: 55,
+      upgradeCost: 40,
+      range: 120,
+      damage: 26,
+      cooldown: 0.85,
+      shotSpeed: 320,
+      up: { damage: 34, range: 132 },
+    },
+    {
+      id: 'doodle',
+      name: '乐多',
+      blurb: '咬得又快又近',
+      upgradeText: '咬得更疼，凑得更近',
+      kind: 'bolt',
+      cost: 50,
+      upgradeCost: 35,
+      range: 72,
+      damage: 12,
+      cooldown: 0.42,
+      shotSpeed: 280,
+      up: { damage: 16, range: 84 },
+    },
+    {
+      id: 'coffee',
+      name: '咖啡机',
+      blurb: '旁边的帮手喝一口，出手更快',
+      upgradeText: '打气更足，罩得更远',
+      kind: 'cheer',
+      cost: 50,
+      upgradeCost: 35,
+      range: 108,
+      damage: 6,
+      cooldown: 1.2,
+      shotSpeed: 240,
+      rate: 1.25,
+      up: { rate: 1.4, range: 124, damage: 9 },
+    },
+    {
+      id: 'gate',
+      name: '门禁闸机',
+      blurb: '工牌刷不过，人就停一下',
+      upgradeText: '拦得更久，打得更疼',
+      kind: 'lasso',
+      cost: 55,
+      upgradeCost: 35,
+      range: 108,
+      damage: 16,
+      cooldown: 1.0,
+      stun: 0.8,
+      shotSpeed: 220,
+      up: { damage: 22, stun: 1.15, range: 118 },
+    },
+    {
+      id: 'lunch',
+      name: '免费午餐车',
+      blurb: '一份午餐，溅到一片',
+      upgradeText: '洒得更疼，罩得更宽',
+      kind: 'roar',
+      cost: 60,
+      upgradeCost: 40,
+      range: 70,
+      damage: 20,
+      cooldown: 1.05,
+      up: { damage: 26, range: 82 },
+    },
+  ],
+  enemies: {
+    blame: {
+      name: '甩锅同事',
+      trait: '挨打就甩锅，还会猛冲一下',
+      hp: 260,
+      speed: 40,
+      steal: 1,
+      coins: 12,
+      r: 11,
+      look: 'blame',
+      blame: true,
+      blameKeep: 0.6,
+      burst: 1.8,
+      burstTime: 0.75,
+      blameEvery: 2.6,
+    },
+    meet: {
+      name: '开会经理',
+      trait: '又慢又结实，还会拉人去开会',
+      hp: 680,
+      speed: 20,
+      steal: 1,
+      coins: 14,
+      r: 14,
+      armor: 0.76,
+      look: 'meet',
+      silence: 1.2,
+      meetEvery: 8,
+      meetRange: 108,
+      meetIn: 5,
+    },
+    ticket: {
+      name: '紧急需求',
+      trait: '跑得飞快',
+      hp: 56,
+      speed: 96,
+      steal: 1,
+      coins: 9,
+      r: 8,
+      look: 'ticket',
+    },
+    ticketSoft: {
+      name: '紧急需求',
+      trait: '跑得飞快',
+      hp: 70,
+      speed: 120,
+      steal: 1,
+      coins: 9,
+      r: 8,
+      look: 'ticket',
+    },
+    deadline: {
+      name: 'Deadline 大魔王',
+      trait: '会丢出紧急需求',
+      hp: 5300,
+      speed: 17,
+      steal: 1,
+      coins: 21,
+      r: 18,
+      boss: true,
+      period: 20,
+      summonCap: 2,
+      pause: 0,
+      heal: 16,
+      aura: 70,
+      summon: 'ticket',
+      look: 'deadline',
+    },
+  },
+  waves: [
+    {
+      banner: '第1波 · 紧急需求',
+      groups: [
+        { type: 'ticketSoft', count: 4, gap: 1.7 },
+        { type: 'ticketSoft', count: 4, gap: 1.5, pause: 3.4 },
+      ],
+    },
+    {
+      banner: '第2波 · 开会',
+      groups: [
+        { type: 'meet', count: 1, gap: 0.8 },
+        { type: 'meet', count: 1, gap: 0.8, pause: 5.5 },
+      ],
+    },
+    {
+      banner: '第3波 · 甩锅',
+      groups: [
+        { type: 'blame', count: 3, gap: 1.5 },
+        { type: 'blame', count: 2, gap: 1.3, pause: 3.4 },
+      ],
+    },
+    {
+      banner: 'Deadline 大魔王来了',
+      boss: true,
+      groups: [
+        { type: 'ticket', count: 1, gap: 1.8 },
+        { type: 'meet', count: 1, gap: 1.8, pause: 3.5 },
+        { type: 'ticket', count: 1, gap: 1.8, pause: 3.5 },
+        { type: 'blame', count: 1, gap: 1.8, pause: 4.0 },
+        { type: 'deadline', count: 1, gap: 0.2, pause: 4.5 },
+        { type: 'ticket', count: 1, gap: 1.8, pause: 3.5 },
+      ],
+    },
+  ],
+  intro: [
+    { who: '老公', text: '三十二岁啦。湾区的麻烦要来吃蛋糕。' },
+    { who: '老公', text: '我陪你打。点木头台子，把我们放上去。' },
+  ],
+  bossLine: '截止日期到了。这题没有延期。答案是蛋糕。',
+};
+
+/** The last birthday. Winning it lights every candle. */
+export function campaignEnding(level) {
+  const idx = CAMPAIGN.findIndex((item) => item.id === level?.id);
+  if (idx < 0 || idx !== CAMPAIGN.length - 1 || !CAMPAIGN[idx].implemented) return null;
+  return {
+    title: '32岁生日快乐',
+    wish: 'Happy birthday, Elva.',
+    note: '五支蜡烛都亮了。蛋糕还在。',
+    candles: 5,
+  };
+}
+
 /** Shown when the girl steps from one birthday to the next. Later ages can be added here. */
 export const GROW = {
   age4: {
@@ -666,6 +891,12 @@ export const GROW = {
     fromAge: '八岁',
     toAge: '十六岁',
   },
+  age32: {
+    from: 'sprites/td/girl16.png',
+    to: 'sprites/td/girl32.png',
+    fromAge: '十六岁',
+    toAge: '三十二岁',
+  },
 };
 
 export const CAMPAIGN = [
@@ -673,7 +904,7 @@ export const CAMPAIGN = [
   { id: 'age4', age: 4, name: '四岁', candle: 'age4', implemented: true, newHelper: '哆啦A梦' },
   { id: 'age8', age: 8, name: '八岁', candle: 'age8', implemented: true, newHelper: '巫师同学' },
   { id: 'age16', age: 16, name: '十六岁', candle: 'age16', implemented: true, newHelper: '好朋友' },
-  { id: 'age32', age: 32, name: '三十二岁', candle: 'age32', implemented: false, newHelper: '新帮手' },
+  { id: 'age32', age: 32, name: '三十二岁', candle: 'age32', implemented: true, newHelper: '老公' },
 ];
 
 export function getLevel(id) {
@@ -681,5 +912,6 @@ export function getLevel(id) {
   if (id === 'age4') return LEVEL2;
   if (id === 'age8') return LEVEL3;
   if (id === 'age16') return LEVEL4;
+  if (id === 'age32') return LEVEL5;
   return null;
 }

@@ -12,9 +12,10 @@ import {
   pointAlong,
   tracePath,
 } from '../js/td/layout.js';
-import { CAMPAIGN, GROW, LEVEL1, LEVEL2, LEVEL3, LEVEL4, getLevel } from '../js/td/levels.js';
+import { CAMPAIGN, GROW, LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5, campaignEnding, getLevel } from '../js/td/levels.js';
 import { SLOTS2 } from '../js/td/level2.js';
 import { WAYPOINTS4 } from '../js/td/level4.js';
+import { WAYPOINTS5 } from '../js/td/level5.js';
 import {
   blankProgress,
   grantCandle,
@@ -54,7 +55,7 @@ function holdWave(state) {
 test('level 1 path winds and slots sit off it', () => {
   assert.equal(CAMPAIGN.length, 5);
   assert.deepEqual(CAMPAIGN.map((level) => level.age), [2, 4, 8, 16, 32]);
-  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4', 'age8', 'age16']);
+  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4', 'age8', 'age16', 'age32']);
   assert.equal(getLevel('age4'), LEVEL2);
   assert.equal(getLevel('age8'), LEVEL3);
   assert.ok(countTurns(WAYPOINTS) >= 8);
@@ -830,10 +831,150 @@ test('the exam boss summons at most two line-cutters', () => {
   }
 });
 
+test('level 5 is the bay and ends the campaign', () => {
+  assert.equal(getLevel('age32'), LEVEL5);
+  assert.equal(LEVEL5.place, '硅谷');
+  assert.equal(LEVEL5.age, 32);
+  assert.equal(levelNumber(LEVEL5), 5);
+  assert.equal(LEVEL5.hero.damage, 15);
+  assert.equal(LEVEL5.heroSprite, 'girl32');
+  assert.equal(LEVEL5.helpers.length, 5);
+  assert.deepEqual(LEVEL5.helpers.map((help) => help.id), ['hubby', 'doodle', 'coffee', 'gate', 'lunch']);
+  assert.equal(LEVEL5.helpers.find((help) => help.id === 'hubby').blurb, '陪你打怪');
+  assert.equal(LEVEL5.waves.length, 4);
+  assert.equal(LEVEL5.waves[3].boss, true);
+  assert.equal(countTurns(WAYPOINTS5), 11);
+  assert.equal(LEVEL5.enemies.deadline.name, 'Deadline 大魔王');
+  assert.equal(LEVEL5.enemies.deadline.summon, 'ticket');
+  assert.equal(LEVEL5.enemies.deadline.summonCap, 2);
+  assert.equal(GROW.age32.from, 'sprites/td/girl16.png');
+  assert.equal(GROW.age32.to, 'sprites/td/girl32.png');
+  assert.equal(GROW.age32.fromAge, '十六岁');
+  assert.equal(GROW.age32.toAge, '三十二岁');
+  const ending = campaignEnding(LEVEL5);
+  assert.equal(ending.title, '32岁生日快乐');
+  assert.equal(ending.wish, 'Happy birthday, Elva.');
+  assert.equal(ending.candles, 5);
+  assert.equal(campaignEnding(LEVEL4), null);
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  assert.equal(state.skill, 'ready');
+  assert.equal(state.rage, 'ready');
+  assert.equal(levelSkills(LEVEL5).group, true);
+  assert.equal(levelSkills(LEVEL5).berserk, true);
+  assert.equal(state.unlock, null);
+  for (const name of ['map5', 'girl32', 'hubby', 'doodle', 'coffee', 'gate', 'lunch', 'blame', 'meet', 'ticket', 'deadline']) {
+    assert.equal(fs.existsSync(path.join(root, 'sprites/td', name + '.png')), true, name);
+  }
+  for (const wave of LEVEL5.waves) {
+    for (const group of wave.groups) {
+      const enemy = LEVEL5.enemies[group.type];
+      assert.ok(enemy.look || group.type);
+      assert.equal(fs.existsSync(path.join(root, 'sprites/td', (enemy.look || group.type) + '.png')), true, group.type);
+    }
+  }
+});
+
+test('a blamed coworker shrugs off part of a hit and sprints', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  const enemy = {
+    id: 1, type: 'blame', dist: 40, hp: 260, max: 260, flash: 0, stun: 0, rope: 0, slow: 1,
+    skill: 0, boss: false, burst: 0, blameCd: 0,
+  };
+  hurt(state, LEVEL5, enemy, 20, 0);
+  assert.equal(enemy.hp, 248);
+  assert.ok(enemy.burst > 0);
+  hurt(state, LEVEL5, enemy, 20, 0);
+  assert.equal(enemy.hp, 228);
+});
+
+test('a meeting manager silences one helper at a time', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  state.phase = 'wave';
+  state.queue = [{ type: 'meet', in: 99 }];
+  state.coins = 400;
+  const at = pointAlong(LEVEL5.points, 180);
+  const near = LEVEL5.slots
+    .map((slot) => ({ slot, d: Math.hypot(slot.x - at.x, slot.y - at.y) }))
+    .filter((item) => item.d <= LEVEL5.enemies.meet.meetRange)
+    .sort((a, b) => a.d - b.d);
+  assert.ok(near.length >= 2);
+  assert.equal(placeTower(state, LEVEL5, near[0].slot.id, 'hubby'), true);
+  assert.equal(placeTower(state, LEVEL5, near[1].slot.id, 'coffee'), true);
+  state.hero.cool = 9;
+  state.hero.wind = 0;
+  state.enemies.push({
+    id: 1, type: 'meet', dist: 180, hp: 680, max: 680, flash: 0, stun: 0, rope: 0, slow: 1,
+    skill: 9, boss: false, meet: 0.01, ice: 0,
+  });
+  step(state, LEVEL5, 0.05);
+  state.enemies[0].dist = 180;
+  const muted = state.towers.filter((tower) => (tower.mute || 0) > 0);
+  assert.equal(muted.length, 1);
+  assert.equal(muted[0].slotId, near[0].slot.id);
+  state.towers.forEach((tower) => { tower.cool = 0; });
+  step(state, LEVEL5, 0.05);
+  state.enemies[0].dist = 180;
+  assert.ok(state.towers[0].cool <= 0);
+  state.towers[0].mute = 0;
+  state.towers[0].cool = 0;
+  step(state, LEVEL5, 0.05);
+  assert.ok(state.towers[0].cool > 0.4);
+});
+
+test('a plain handful of helpers clears level 5', () => {
+  const plan = [['c', 'doodle'], ['g', 'hubby'], ['o', 'coffee'], ['q', 'lunch'], ['p', 'gate']];
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 24000) {
+    if (state.phase === 'build') startWave(state, LEVEL5);
+    const next = plan[state.towers.length];
+    const help = next && LEVEL5.helpers.find((item) => item.id === next[1]);
+    if (help && state.coins >= help.cost) placeTower(state, LEVEL5, next[0], next[1]);
+    else if (!next) for (const tower of state.towers) upgradeTower(state, LEVEL5, tower.slotId);
+    let lead = null;
+    for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
+    if (lead) {
+      const at = pointAlong(LEVEL5.points, Math.max(0, lead.dist - 16));
+      moveHero(state, LEVEL5, at.x, at.y + 6);
+    }
+    step(state, LEVEL5, 0.05);
+    guard += 1;
+  }
+  assert.equal(state.phase, 'won', 'wave ' + state.wave);
+  assert.equal(state.towers.length, 5, 'towers ' + state.towers.length);
+});
+
+test('the deadline boss summons at most two tickets', () => {
+  const aura = LEVEL5.enemies.deadline.aura;
+  LEVEL5.enemies.deadline.aura = 0;
+  try {
+    const state = createMatch(LEVEL5, { intro: false, quiet: true });
+    state.phase = 'wave';
+    state.queue = [{ type: 'deadline', in: 99 }];
+    state.enemies.push({
+      id: 1, type: 'deadline', dist: 80, hp: 5600, max: 5600, flash: 0, stun: 0, rope: 0, slow: 1,
+      skill: 0.01, boss: true, summons: 0, holdImmune: 0, ice: 0,
+    });
+    for (let i = 0; i < 900; i++) {
+      step(state, LEVEL5, 0.05);
+      for (const enemy of state.enemies) {
+        if (enemy.boss) enemy.dist = 80;
+        else enemy.dist = 40;
+      }
+    }
+    const boss = state.enemies.find((enemy) => enemy.boss);
+    assert.ok(boss);
+    assert.equal(boss.summons, 2);
+    assert.equal(state.enemies.filter((enemy) => enemy.type === 'ticket').length, 2);
+  } finally {
+    LEVEL5.enemies.deadline.aura = aura;
+  }
+});
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v42/);
+  assert.match(sw, /xingzhu-escape-v43/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
@@ -862,6 +1003,11 @@ test('service worker caches the tower defense', () => {
     'sprites/td/girl16.png',
     'sprites/td/bestie.png',
     'sprites/td/exam.png',
+    'js/td/level5.js',
+    'sprites/td/map5.png',
+    'sprites/td/girl32.png',
+    'sprites/td/doodle.png',
+    'sprites/td/deadline.png',
     'css/game.css',
   ]) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));

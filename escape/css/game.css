@@ -377,6 +377,15 @@ html, body {
   padding: 10px 12px;
 }
 .sheet.end h2 { font-size: 22px; margin: 4px 0; }
+.sheet.end.finale img.finale-cake {
+  width: 112px;
+  height: 84px;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  margin: 0 auto 4px;
+}
+.sheet.end.finale .candle-row { justify-content: center; margin: 4px auto 8px; }
 .sheet.end p { margin: 2px 0 8px; }
 .big-candle { width: 18px; height: 32px; }
 .big-candle::before { left: 4px; top: -12px; width: 8px; height: 12px; }
