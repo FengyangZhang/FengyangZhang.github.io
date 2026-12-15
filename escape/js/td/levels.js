@@ -1,6 +1,6 @@
 /**
  * One campaign, five birthdays. Later levels are another waypoint list,
- * a background, and new helpers. Ages 2, 4, and 8 are built.
+ * a background, and new helpers. Ages 2, 4, 8, and 16 are built.
  */
 
 import {
@@ -17,6 +17,7 @@ import {
 } from './layout.js';
 import { level2Parts } from './level2.js';
 import { level3Parts } from './level3.js';
+import { level4Parts } from './level4.js';
 
 const cells = tracePath(WAYPOINTS);
 const points = pathPoints(cells);
@@ -469,6 +470,210 @@ export const LEVEL3 = {
   bossLine: '蛋糕的味道，真甜。让我尝一口。',
 };
 
+const room4 = level4Parts();
+
+export const LEVEL4 = {
+  id: 'age16',
+  age: 16,
+  name: '十六岁',
+  candle: 'age16',
+  mapKey: 'map4',
+  heroSprite: 'girl16',
+  heroSingle: true,
+  mapW: room4.mapW,
+  mapH: room4.mapH,
+  tile: room4.tile,
+  cells: room4.cells,
+  points: room4.points,
+  pathLen: room4.pathLen,
+  slots: room4.slots,
+  blocked: room4.blocked,
+  cake: room4.cake,
+  heroStart: room4.heroStart,
+  cakeHp: 5,
+  coins: 150,
+  breakTime: 9,
+  place: '高中校园',
+  winLine: '第四支蜡烛点着了。',
+  guide: ['点地板，她会把笔袋扔过去', '点木头台子放帮手'],
+  pathColors: ['#e7dcc8', '#d9cdb8', '#f0e6d4', '#cfc3ae', '#e4d9c6', '#d4c6b0'],
+  hero: { speed: 264, range: 150, damage: 13, cooldown: 0.42, shotSpeed: 360, coinMult: 2 },
+  helpers: [
+    {
+      id: 'pal',
+      name: '好朋友',
+      blurb: '给旁边的帮手打气',
+      upgradeText: '打气更足，罩得更远',
+      kind: 'cheer',
+      cost: 50,
+      upgradeCost: 35,
+      range: 108,
+      damage: 8,
+      cooldown: 1.15,
+      shotSpeed: 260,
+      rate: 1.25,
+      up: { rate: 1.4, range: 124, damage: 11 },
+    },
+    {
+      id: 'ace',
+      name: '学霸',
+      blurb: '看穿伪装，再点一下',
+      upgradeText: '看得更远，打得更疼',
+      kind: 'bolt',
+      reveal: true,
+      cost: 55,
+      upgradeCost: 40,
+      range: 118,
+      damage: 16,
+      cooldown: 0.95,
+      shotSpeed: 280,
+      up: { damage: 22, range: 132 },
+    },
+    {
+      id: 'ball',
+      name: '篮球队员',
+      blurb: '一球砸中一个',
+      upgradeText: '砸得更疼，扔得更远',
+      kind: 'bolt',
+      cost: 60,
+      upgradeCost: 40,
+      range: 96,
+      damage: 34,
+      cooldown: 1.05,
+      shotSpeed: 340,
+      up: { damage: 44, range: 108 },
+    },
+    {
+      id: 'bestie',
+      name: '闺蜜',
+      blurb: '拉着路过的人聊天，让他们走慢',
+      upgradeText: '聊得更慢，还轻轻咬一口',
+      kind: 'slow',
+      cost: 50,
+      upgradeCost: 35,
+      range: 90,
+      damage: 10,
+      cooldown: 0.9,
+      slow: 0.6,
+      up: { damage: 14, slow: 0.5, range: 104 },
+    },
+    {
+      id: 'mom',
+      name: '妈妈',
+      blurb: '喊「回家吃饭」，把一个人叫住',
+      upgradeText: '叫得更久，打得更疼',
+      kind: 'lasso',
+      cost: 55,
+      upgradeCost: 35,
+      range: 112,
+      damage: 18,
+      cooldown: 0.95,
+      stun: 0.75,
+      shotSpeed: 220,
+      up: { damage: 24, stun: 1.1, range: 122 },
+    },
+    {
+      id: 'dad',
+      name: '爸爸',
+      blurb: '一只拖鞋，溅到一片',
+      upgradeText: '甩得更疼，罩得更宽',
+      kind: 'roar',
+      cost: 55,
+      upgradeCost: 40,
+      range: 68,
+      damage: 22,
+      cooldown: 1.0,
+      up: { damage: 28, range: 78 },
+    },
+  ],
+  enemies: {
+    thief: {
+      name: '伪装的小偷',
+      trait: '不露脸就打不中',
+      hp: 170,
+      speed: 46,
+      steal: 1,
+      coins: 10,
+      r: 11,
+      cloak: true,
+      look: 'thief',
+      disguise: 'student',
+    },
+    thiefSoft: {
+      name: '伪装的小偷',
+      trait: '不露脸就打不中',
+      hp: 150,
+      speed: 54,
+      steal: 1,
+      coins: 10,
+      r: 11,
+      cloak: true,
+      look: 'thief',
+      disguise: 'student',
+    },
+    bully: { name: '校园恶霸', trait: '又慢又结实', hp: 920, speed: 22, steal: 1, coins: 14, r: 14, armor: 0.7 },
+    cut: { name: '插队捣蛋鬼', trait: '跑得飞快', hp: 64, speed: 108, steal: 1, coins: 9, r: 9, slip: true, look: 'cut' },
+    cutSoft: { name: '插队捣蛋鬼', trait: '跑得飞快', hp: 88, speed: 146, steal: 1, coins: 9, r: 9, slip: true, look: 'cut' },
+    exam: {
+      name: '高考大魔王',
+      trait: '会叫人来插队',
+      hp: 6800,
+      speed: 18,
+      steal: 1,
+      coins: 21,
+      r: 18,
+      boss: true,
+      period: 20,
+      summonCap: 2,
+      pause: 0,
+      heal: 18,
+      aura: 70,
+      summon: 'cut',
+      look: 'exam',
+    },
+  },
+  waves: [
+    {
+      banner: '第1波 · 伪装',
+      groups: [
+        { type: 'thiefSoft', count: 3, gap: 1.15 },
+        { type: 'thiefSoft', count: 2, gap: 1.05, pause: 3.6 },
+      ],
+    },
+    {
+      banner: '第2波 · 恶霸',
+      groups: [
+        { type: 'bully', count: 1, gap: 0.8 },
+        { type: 'bully', count: 1, gap: 0.8, pause: 5.5 },
+      ],
+    },
+    {
+      banner: '第3波 · 插队',
+      groups: [
+        { type: 'cutSoft', count: 3, gap: 1.9 },
+        { type: 'cutSoft', count: 3, gap: 1.7, pause: 3.3 },
+      ],
+    },
+    {
+      banner: '高考大魔王来了',
+      boss: true,
+      groups: [
+        { type: 'cut', count: 1, gap: 1.8 },
+        { type: 'bully', count: 1, gap: 1.8, pause: 3.5 },
+        { type: 'cut', count: 1, gap: 1.8, pause: 3.5 },
+        { type: 'thief', count: 1, gap: 1.8, pause: 4.0 },
+        { type: 'exam', count: 1, gap: 0.2, pause: 4.5 },
+        { type: 'cut', count: 1, gap: 1.8, pause: 3.5 },
+      ],
+    },
+  ],
+  intro: [
+    { who: '闺蜜', text: '十六岁啦。有人混在同学里要来吃蛋糕。' },
+    { who: '闺蜜', text: '学霸能看穿伪装。点木头台子，把我们放上去。' },
+  ],
+  bossLine: '倒计时归零。这题的答案，是蛋糕。',
+};
+
 /** Shown when the girl steps from one birthday to the next. Later ages can be added here. */
 export const GROW = {
   age4: {
@@ -483,13 +688,19 @@ export const GROW = {
     fromAge: '四岁',
     toAge: '八岁',
   },
+  age16: {
+    from: 'sprites/td/girl8.png',
+    to: 'sprites/td/girl16.png',
+    fromAge: '八岁',
+    toAge: '十六岁',
+  },
 };
 
 export const CAMPAIGN = [
   { id: 'age2', age: 2, name: '两岁', candle: 'age2', implemented: true },
   { id: 'age4', age: 4, name: '四岁', candle: 'age4', implemented: true, newHelper: '哆啦A梦' },
   { id: 'age8', age: 8, name: '八岁', candle: 'age8', implemented: true, newHelper: '巫师同学' },
-  { id: 'age16', age: 16, name: '十六岁', candle: 'age16', implemented: false, newHelper: '新帮手' },
+  { id: 'age16', age: 16, name: '十六岁', candle: 'age16', implemented: true, newHelper: '好朋友' },
   { id: 'age32', age: 32, name: '三十二岁', candle: 'age32', implemented: false, newHelper: '新帮手' },
 ];
 
@@ -497,5 +708,6 @@ export function getLevel(id) {
   if (id === 'age2') return LEVEL1;
   if (id === 'age4') return LEVEL2;
   if (id === 'age8') return LEVEL3;
+  if (id === 'age16') return LEVEL4;
   return null;
 }
