@@ -95,7 +95,29 @@ function view(model) {
   if (model.screen === 'grow') return growView(model);
   const state = model.state;
   const level = model.level;
+  if (state?.phase === 'won' && campaignEnding(level)) return finale(model);
   return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state);
+}
+
+function finale(model) {
+  const ending = campaignEnding(model.level);
+  const colors = ['#ffe14a', '#ff8a5b', '#7ec8ff', '#f48fb1', '#fff6e4', '#8fd48a'];
+  const spots = [[4, 8], [8, 24], [5, 46], [10, 68], [4, 88], [92, 10], [96, 30], [90, 52], [94, 74], [88, 90], [24, 4], [48, 3], [70, 6], [36, 94], [60, 92], [78, 96]];
+  const confetti = spots.map((spot, index) => (
+    '<i class="confetti" style="left:' + spot[0] + '%;top:' + spot[1] + '%;background:' + colors[index % colors.length] + '"></i>'
+  )).join('');
+  return (
+    '<div class="finale-screen">' + confetti +
+      '<div class="finale-card">' +
+        '<p class="eyebrow">通关</p>' +
+        '<img class="finale-cake" src="sprites/td/cake-0.png" alt="">' +
+        candles(ending.candles, ending.candles) +
+        '<h2>' + esc(ending.title) + '</h2>' +
+        '<p>' + esc(ending.wish) + '</p>' +
+        '<p>' + esc(ending.note) + '</p>' +
+        '<button class="btn" data-act="title">收下</button>' +
+      '</div></div>'
+  );
 }
 
 function heroFace(level) {

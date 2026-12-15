@@ -91,6 +91,25 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function drawHighway(ctx, cell, tile, links) {
+  const x = cell.x * tile;
+  const y = cell.y * tile;
+  ctx.fillStyle = '#5c656e';
+  ctx.fillRect(x, y, tile, tile);
+  ctx.fillStyle = '#7a848e';
+  ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
+  ctx.fillStyle = '#e6ebf0';
+  if (!links.n) ctx.fillRect(x + 2, y + 1, tile - 4, 1);
+  if (!links.s) ctx.fillRect(x + 2, y + tile - 2, tile - 4, 1);
+  if (!links.w) ctx.fillRect(x + 1, y + 2, 1, tile - 4);
+  if (!links.e) ctx.fillRect(x + tile - 2, y + 2, 1, tile - 4);
+  ctx.fillStyle = '#f0d15a';
+  const across = (links.w || links.e) && !links.n && !links.s;
+  const along = (links.n || links.s) && !links.w && !links.e;
+  if (across && cell.x % 2 === 0) ctx.fillRect(x + 6, y + 9, 8, 2);
+  else if (along && cell.y % 2 === 0) ctx.fillRect(x + 9, y + 6, 2, 8);
+}
+
 function drawFoam(ctx, cell, tile, color, links) {
   const x = cell.x * tile;
   const y = cell.y * tile;
@@ -123,14 +142,15 @@ function drawStar(ctx, cx, cy, r, color) {
 }
 
 const BAY_LABELS = [
-  ['SF', 28, 108],
-  ['Stanford', 8, 232],
-  ['Google', 8, 328],
-  ['Meta', 8, 372],
-  ['Apple', 156, 326],
-  ['San Jose', 262, 236],
-  ['VMware', 262, 392],
-  ['Asana', 8, 424],
+  ['SF', 14, 208],
+  ['Stanford', 12, 332],
+  ['Google', 12, 394],
+  ['Meta', 12, 444],
+  ['Apple', 164, 316],
+  ['San Jose', 196, 236],
+  ['VMware', 256, 398],
+  ['Asana', 264, 452],
+  ['280', 308, 348],
 ];
 
 function drawBayLabels(ctx) {
@@ -246,7 +266,8 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   const dpr = view.dpr || 1;
   const wobble = state.shake > 0 ? Math.round(Math.sin(state.time * 48) * 3) : 0;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#8d5a32';
+  const celebrating = state.phase === 'won' && level.id === 'age32';
+  ctx.fillStyle = celebrating ? '#1a120c' : '#8d5a32';
   ctx.fillRect(0, 0, view.w, view.h);
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox + wobble, dpr * oy);
   ctx.imageSmoothingEnabled = false;
@@ -276,7 +297,8 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       e: keys.has((cell.x + 1) + ',' + cell.y),
     };
     const colors = level.pathColors || FOAM;
-    drawFoam(ctx, cell, level.tile, colors[index % colors.length], links);
+    if (level.id === 'age32') drawHighway(ctx, cell, level.tile, links);
+    else drawFoam(ctx, cell, level.tile, colors[index % colors.length], links);
   });
 
   const filled = new Set(state.towers.map((tower) => tower.slotId));
