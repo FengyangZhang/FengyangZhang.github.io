@@ -253,7 +253,10 @@ export function createMatch(level, opts = {}) {
       cool: 0,
       wind: 0,
       toss: 0,
+      act: 0,
+      actLen: 0.72,
     },
+    coinFrac: 0,
     towers: [],
     enemies: [],
     shots: [],
@@ -299,6 +302,7 @@ function rememberWave(state) {
   state.waveMark = {
     wave: state.wave,
     coins: state.coins,
+    coinFrac: state.coinFrac || 0,
     bites: state.bites,
     towers: copyTowers(state.towers),
     heroX: state.hero.x,
@@ -352,6 +356,7 @@ export function retryWave(state) {
   state.phase = 'build';
   state.wave = mark.wave;
   state.coins = mark.coins;
+  state.coinFrac = mark.coinFrac || 0;
   state.bites = mark.bites;
   state.towers = copyTowers(mark.towers);
   state.hero.x = mark.heroX;
@@ -361,6 +366,7 @@ export function retryWave(state) {
   state.hero.path = null;
   state.hero.cool = 0;
   state.hero.wind = 0;
+  state.hero.act = 0;
   state.enemies = [];
   state.shots = [];
   state.drops = [];
@@ -595,9 +601,12 @@ function collectDrops(state, level) {
   const drops = [];
   for (const drop of state.drops) {
     if (hypot(hero.x, hero.y, drop.x, drop.y) <= 20) {
-      const gain = drop.value * (level.hero.coinMult || 1);
+      const raw = drop.value * 0.95 * (level.hero.coinMult || 1);
+      state.coinFrac = (state.coinFrac || 0) + raw;
+      const gain = Math.floor(state.coinFrac + 1e-9);
+      state.coinFrac -= gain;
       state.coins += gain;
-      pushFx(state, { kind: 'coin', x: drop.x, y: drop.y, text: '+' + gain, life: 0.55 });
+      if (gain > 0) pushFx(state, { kind: 'coin', x: drop.x, y: drop.y, text: '+' + gain, life: 0.55 });
       state.events.push({ type: 'coin', x: drop.x, y: drop.y });
       continue;
     }
@@ -606,7 +615,7 @@ function collectDrops(state, level) {
   state.drops = drops;
 }
 
-function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1) {
+function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1, flourish = '') {
   const at = enemyPos(level, target);
   state.shots.push({
     x,
@@ -619,6 +628,7 @@ function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1)
     stun,
     kind,
     pierce,
+    flourish,
     life: 1.6,
     span: Math.max(36, hypot(x, y, at.x, at.y)),
     flown: 0,
@@ -627,6 +637,10 @@ function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1)
 
 function pierceHit(state, level, shot, target) {
   hurt(state, level, target, shot.damage, shot.stun);
+  if (shot.flourish) {
+    const at = enemyPos(level, target);
+    pushFx(state, { kind: 'impact', style: shot.flourish, x: at.x, y: at.y - 16, life: 0.32, dir: 1 });
+  }
   const extra = (shot.pierce || 1) - 1;
   if (extra <= 0) return;
   const near = state.enemies
@@ -829,13 +843,18 @@ export function step(state, level, dt) {
   const haste = raging ? 3 : 1;
   const heroDamage = raging ? Math.round(level.hero.damage * 1.5) : level.hero.damage;
   hero.cool -= dt * haste;
+  if (hero.act > 0) hero.act = Math.max(0, hero.act - dt * haste);
   if (hero.wind > 0 && hero.cool <= 0) {
     hero.wind -= dt * haste;
     if (hero.wind <= 0) {
       const targets = heroTargets(level, state);
       targets.forEach((target, index) => {
-        const dx = index === 0 ? -6 : 8;
-        const dy = index === 0 ? 16 : 22;
+        const muzzle = {
+          toddler: [16, 18], girl4: [18, 20], girl8: [28, 20], girl16: [24, 32], girl32: [22, 34],
+        }[level.heroSprite] || [16, 20];
+        const dir = hero.facing === 'left' ? -1 : 1;
+        const dx = dir * muzzle[0] + (index === 0 ? 0 : dir * 6);
+        const dy = muzzle[1] + (index === 0 ? 0 : 6);
         fire(
           state,
           level,
@@ -846,12 +865,22 @@ export function step(state, level, dt) {
           heroDamage,
           0,
           index === 0 ? 'block' : 'spark',
+          1,
+          level.heroSprite || 'toddler',
         );
       });
       if (targets.length) {
         hero.wind = 0;
         hero.toss = 0.16;
         hero.cool = level.hero.cooldown;
+        pushFx(state, {
+          kind: 'swing',
+          style: level.heroSprite || 'toddler',
+          x: hero.x,
+          y: hero.y - 18,
+          life: 0.26,
+          dir: hero.facing === 'left' ? -1 : 1,
+        });
         state.events.push({ type: 'shot' });
       }
     }
@@ -860,6 +889,8 @@ export function step(state, level, dt) {
     if (target) {
       hero.wind = 0.18;
       hero.aim = target.id;
+      hero.act = 0.72;
+      hero.actLen = 0.72;
     }
   }
   if (state.rage === 'busy') {

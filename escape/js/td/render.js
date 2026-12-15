@@ -72,6 +72,11 @@ export function loadArt() {
     exam: 'sprites/td/exam.png',
     map5: 'sprites/td/map5.png',
     girl32: 'sprites/td/girl32.png',
+    toddlerAtk: 'sprites/td/toddler-attack.png',
+    girl4Atk: 'sprites/td/girl4-attack.png',
+    girl8Atk: 'sprites/td/girl8-attack.png',
+    girl16Atk: 'sprites/td/girl16-attack.png',
+    girl32Atk: 'sprites/td/girl32-attack.png',
     hubby: 'sprites/td/hubby.png',
     doodle: 'sprites/td/doodle.png',
     coffee: 'sprites/td/coffee.png',
@@ -210,6 +215,245 @@ function paintSprite(ctx, img, height) {
   return width;
 }
 
+/** Visual length of a girl attack. The shot still leaves at 0.18s, so damage timing stays put. */
+const GIRL_ACT = 0.72;
+const GIRL_WIND = 0.18;
+
+function clamp01(t) {
+  return Math.max(0, Math.min(1, t));
+}
+
+function smooth(t) {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
+
+function hump(t) {
+  return Math.sin(clamp01(t) * Math.PI);
+}
+
+/** Anticipation, strike, then recovery. Null when she is not attacking. */
+function girlPhase(hero) {
+  const len = hero.actLen || GIRL_ACT;
+  if (!(hero.act > 0) || !len) return null;
+  const u = 1 - hero.act / len;
+  const strike = GIRL_WIND / GIRL_ACT;
+  const hitEnd = strike + 0.36;
+  if (u < strike) return { name: 'wind', t: u / strike };
+  if (u < hitEnd) return { name: 'hit', t: (u - strike) / 0.36 };
+  return { name: 'back', t: (u - hitEnd) / (1 - hitEnd) };
+}
+
+/**
+ * Feet stay on the origin. +x is forward after the facing flip.
+ * Each age has its own anticipation, strike, and recovery.
+ */
+function girlPose(sprite, phase) {
+  const still = { x: 0, y: 0, rot: 0, sx: 1, sy: 1 };
+  if (!phase) return still;
+  const e = smooth(phase.t);
+  const h = hump(phase.t);
+  const back = 1 - e;
+  if (sprite === 'girl4') {
+    if (phase.name === 'wind') return { x: -2 * e, y: -6 * h, rot: -0.5 * e, sx: 1.05, sy: 0.94 };
+    if (phase.name === 'hit') return { x: 8 * h, y: -4 * h, rot: -0.5 + 1.05 * e, sx: 0.94, sy: 1.08 };
+    return { x: 2 * back, y: -3 * h, rot: 0.55 * back, sx: 1, sy: 1 };
+  }
+  if (sprite === 'girl8') {
+    if (phase.name === 'wind') return { x: -5 * e, y: 2 * e, rot: -0.7 * e, sx: 1.1, sy: 0.86 };
+    if (phase.name === 'hit') return { x: 6 * e, y: -9 * h, rot: -0.7 + 1.65 * e, sx: 0.9, sy: 1.16 };
+    return { x: 4 * back, y: -2 * back, rot: 0.95 * back, sx: 1, sy: 1 };
+  }
+  if (sprite === 'girl16') {
+    if (phase.name === 'wind') return { x: -3 * e, y: 1 * e, rot: -0.45 * e, sx: 1.12, sy: 0.88 };
+    if (phase.name === 'hit') return { x: 10 * h, y: -3 * h, rot: -0.45 + 1.7 * e, sx: 0.92 + 0.1 * h, sy: 1.1 };
+    return { x: 3 * back, y: 0, rot: 1.25 * back, sx: 1, sy: 1 };
+  }
+  if (sprite === 'girl32') {
+    if (phase.name === 'wind') return { x: -2 * e, y: -5 * e, rot: -0.28 * e, sx: 1.04, sy: 1.04 };
+    if (phase.name === 'hit') return { x: 11 * e, y: -7 * h, rot: -0.28 + 0.95 * e, sx: 1.02, sy: 1.06 };
+    return { x: 8 * back, y: -3 * back, rot: 0.67 * back, sx: 1, sy: 1 };
+  }
+  if (phase.name === 'wind') return { x: -3 * e, y: 3 * e, rot: -0.22 * e, sx: 1 + 0.14 * e, sy: 1 - 0.16 * e };
+  if (phase.name === 'hit') return { x: 8 * h, y: -12 * h, rot: 0.32 * h, sx: 1 - 0.1 * h, sy: 1 + 0.18 * h };
+  return { x: 2 * back, y: -4 * h, rot: 0.1 * back, sx: 1.04, sy: 0.96 };
+}
+
+function traceWhoosh(ctx, sprite, phase) {
+  if (!phase || phase.name !== 'hit') return;
+  const a = 0.35 + 0.45 * hump(phase.t);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (sprite === 'girl4') {
+    ctx.strokeStyle = 'rgba(255, 214, 120, ' + a + ')';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(2, -18, 12, -2.4, -0.4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4, -14, 7, -2.2, -0.5);
+    ctx.stroke();
+  } else if (sprite === 'girl8') {
+    ctx.strokeStyle = 'rgba(255, 236, 170, ' + a + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -22, 16, -2.6, 0.4);
+    ctx.stroke();
+  } else if (sprite === 'girl16') {
+    ctx.strokeStyle = 'rgba(255, 246, 220, ' + (a * 0.85) + ')';
+    ctx.lineWidth = 2;
+    for (const dy of [-28, -18, -10]) {
+      ctx.beginPath();
+      ctx.moveTo(-6, dy);
+      ctx.lineTo(10 + phase.t * 8, dy - 2);
+      ctx.stroke();
+    }
+  } else if (sprite === 'girl32') {
+    ctx.strokeStyle = 'rgba(255, 228, 186, ' + a + ')';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -26);
+    ctx.quadraticCurveTo(14, -18, 8, -6);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 246, 220, ' + (a * 0.7) + ')';
+    ctx.beginPath();
+    ctx.moveTo(-1, -22);
+    ctx.quadraticCurveTo(16, -14, 6, -4);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(255, 220, 150, ' + (a * 0.8) + ')';
+    ctx.beginPath();
+    ctx.ellipse(-2, -2, 5, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const ATTACK = {
+  toddler: { key: 'toddlerAtk', idleW: 81, idleH: 160, padL: 10 },
+  girl4: { key: 'girl4Atk', idleW: 81, idleH: 160, padL: 10 },
+  girl8: { key: 'girl8Atk', idleW: 68, idleH: 160, padL: 24 },
+  girl16: { key: 'girl16Atk', idleW: 55, idleH: 176, padL: 8 },
+  girl32: { key: 'girl32Atk', idleW: 55, idleH: 176, padL: 8 },
+};
+
+/** 0 anticipation, 1 windup, 2 strike, 3 recovery. -1 means the idle painting. */
+function attackIndex(hero) {
+  if (!(hero.act > 0)) return -1;
+  const len = hero.actLen || GIRL_ACT;
+  const u = 1 - hero.act / len;
+  if (u < 0.12) return 0;
+  if (u < GIRL_WIND / GIRL_ACT) return 1;
+  if (u < 0.55) return 2;
+  return 3;
+}
+
+function paintAttackFrame(ctx, img, dh, meta, index) {
+  const frames = 4;
+  const fw = img.naturalWidth / frames;
+  const fh = img.naturalHeight;
+  const scale = dh / meta.idleH;
+  const bodyCenter = meta.padL + meta.idleW / 2;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    index * fw,
+    0,
+    fw,
+    fh,
+    -bodyCenter * scale,
+    -fh * scale,
+    fw * scale,
+    fh * scale,
+  );
+  ctx.imageSmoothingEnabled = false;
+}
+
+function drawGirlProjectile(ctx, shot, sy) {
+  const style = shot.flourish;
+  const dx = shot.x - shot.ox;
+  const dy = sy - shot.oy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(shot.x, sy);
+  if (style === 'girl4') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = '#ffe08a';
+    ctx.beginPath();
+    ctx.ellipse(-3, -2, 3.2, 2.2, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(3, 2, 3.2, 2.2, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d0';
+    ctx.beginPath();
+    ctx.ellipse(-3.4, -2.4, 1.2, 0.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(2.6, 1.6, 1.2, 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 'girl8') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.strokeStyle = '#3c2212';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(2, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#d7a15a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#ffe98a';
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(4, -5);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff8d0';
+    ctx.beginPath();
+    ctx.arc(5.5, 0, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 'girl16') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = '#1a2c60';
+    ctx.beginPath();
+    ctx.roundRect(-8, -4, 16, 8, 3);
+    ctx.fill();
+    ctx.fillStyle = '#d4b04e';
+    ctx.fillRect(-8, -1, 16, 2);
+  } else if (style === 'girl32') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = '#f4f0e6';
+    ctx.beginPath();
+    ctx.roundRect(-6, -8, 12, 16, 2);
+    ctx.fill();
+    ctx.fillStyle = '#b49234';
+    ctx.beginPath();
+    ctx.arc(0, -8, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#406ca8';
+    ctx.fillRect(-3, -2, 6, 5);
+  } else {
+    const squash = 1 + 0.18 * Math.sin((shot.flown || 0) * 0.35);
+    ctx.rotate(0.3);
+    ctx.scale(squash, 1 / squash);
+    ctx.fillStyle = '#f0b429';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe7a8';
+    ctx.beginPath();
+    ctx.ellipse(-1.2, -1, 2, 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawHero(ctx, state, level, showRange) {
   const sheet = sheets[level.heroSprite || 'hero'];
   const hero = state.hero;
@@ -257,35 +501,30 @@ function drawHero(ctx, state, level, showRange) {
     ctx.restore();
   }
   if (!ready(sheet)) return;
+  const portrait = level.heroSingle || sheet.naturalWidth < 28 || sheet.naturalHeight < 60;
+  if (portrait) {
+    const sprite = level.heroSprite || 'toddler';
+    const meta = ATTACK[sprite];
+    const attack = meta && sheets[meta.key];
+    const frame = attackIndex(hero);
+    const dh = HERO_H[sprite] || HERO_H.toddler;
+    const dw = spriteWidth(sheet, dh);
+    const bob = frame < 0 && hero.dest ? Math.sin(state.time * 12) * 1 : 0;
+    groundShadow(ctx, hero.x, hero.y + 1, dw);
+    ctx.save();
+    ctx.translate(hero.x, hero.y + 1 - bob);
+    if (hero.facing === 'left') ctx.scale(-1, 1);
+    if (frame >= 0 && ready(attack)) paintAttackFrame(ctx, attack, dh, meta, frame);
+    else paintSprite(ctx, sheet, dh);
+    ctx.restore();
+    return;
+  }
   let lean = 0;
   if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
   else if (hero.toss > 0) lean = hero.facing === 'left' ? -7 : 7;
-  if (level.heroSingle) {
-    const dh = HERO_H[level.heroSprite] || 40;
-    const dw = spriteWidth(sheet, dh);
-    const bob = hero.dest ? Math.sin(state.time * 12) * 1 : 0;
-    groundShadow(ctx, hero.x, hero.y + 1, dw);
-    ctx.save();
-    ctx.translate(hero.x + lean, hero.y + 1 - bob);
-    if (hero.facing === 'left') ctx.scale(-1, 1);
-    paintSprite(ctx, sheet, dh);
-    ctx.restore();
-    return;
-  }
-  // Nursery walk sheets are 4×4. A single painted portrait (age 2) is drawn whole.
+  // Nursery walk sheets are 4×4.
   const frameW = 14;
   const frameH = 30;
-  if (sheet.naturalWidth < frameW * 2 || sheet.naturalHeight < frameH * 2) {
-    const dh = HERO_H[level.heroSprite] || HERO_H.toddler;
-    const dw = spriteWidth(sheet, dh);
-    groundShadow(ctx, hero.x, hero.y + 1, dw);
-    ctx.save();
-    ctx.translate(hero.x + lean, hero.y + 1);
-    if (hero.facing === 'left') ctx.scale(-1, 1);
-    paintSprite(ctx, sheet, dh);
-    ctx.restore();
-    return;
-  }
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
   groundShadow(ctx, hero.x, hero.y + 1, frameW);
@@ -406,7 +645,9 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
       : 0;
     const sy = shot.y - hop;
-    if (shot.kind === 'bolt' || shot.kind === 'owl') {
+    if (shot.flourish) {
+      drawGirlProjectile(ctx, shot, sy);
+    } else if (shot.kind === 'bolt' || shot.kind === 'owl') {
       ctx.fillStyle = shot.kind === 'owl' ? '#c4843a' : '#f2d15a';
       ctx.fillRect(shot.x - 2, sy - 2, 4, 4);
       ctx.fillStyle = shot.kind === 'owl' ? '#fff6e0' : '#fff8c8';
@@ -446,7 +687,25 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   }
 
   for (const fx of state.fx) {
-    if (fx.kind === 'roar') {
+    if (fx.kind === 'swing' || fx.kind === 'impact') {
+      const span = fx.kind === 'swing' ? 0.26 : 0.32;
+      const k = 1 - fx.life / span;
+      const alpha = Math.max(0, 1 - k);
+      ctx.save();
+      ctx.translate(fx.x, fx.y);
+      ctx.scale(fx.dir || 1, 1);
+      ctx.strokeStyle = 'rgba(255, 236, 190, ' + (0.85 * alpha).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6 + k * (fx.kind === 'impact' ? 16 : 10), -2.2, 0.6);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 246, 210, ' + (0.9 * alpha).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(8 * k, -4 * k, 1.6, 0, Math.PI * 2);
+      ctx.arc(-6 * k, 3 * k, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (fx.kind === 'roar') {
       ctx.strokeStyle = 'rgba(190, 230, 90, 0.9)';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -742,6 +1001,49 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
   hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
+}
+
+/** Five ages, four painted frames each, on a dark ground. */
+export function drawAttackBoard(ctx, view) {
+  const dpr = view.dpr || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#3e3832';
+  ctx.fillRect(0, 0, view.w, view.h);
+  const rows = [
+    ['toddler', '两岁 · 积木'],
+    ['girl4', '四岁 · 积木'],
+    ['girl8', '八岁 · 魔杖'],
+    ['girl16', '十六岁 · 笔袋'],
+    ['girl32', '三十二岁 · 工牌'],
+  ];
+  const beats = ['蓄力', '举手', '出手', '收回'];
+  const gutter = 118;
+  const top = 28;
+  const colW = (view.w - gutter) / beats.length;
+  const rowH = (view.h - top) / rows.length;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ece2d6';
+  ctx.font = '14px "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif';
+  beats.forEach((label, col) => {
+    ctx.fillText(label, gutter + colW * col + colW / 2, 18);
+  });
+  rows.forEach((row, r) => {
+    const meta = ATTACK[row[0]];
+    const img = sheets[meta.key];
+    ctx.fillStyle = '#cbbba8';
+    ctx.textAlign = 'left';
+    ctx.fillText(row[1], 8, top + r * rowH + rowH * 0.55);
+    if (!ready(img)) return;
+    const fw = img.naturalWidth / 4;
+    const fh = img.naturalHeight;
+    const fit = Math.min((colW - 12) / fw, (rowH - 10) / fh);
+    for (let frame = 0; frame < 4; frame++) {
+      ctx.save();
+      ctx.translate(gutter + colW * frame + colW / 2, top + (r + 1) * rowH - 6);
+      paintAttackFrame(ctx, img, fit * meta.idleH, meta, frame);
+      ctx.restore();
+    }
+  });
 }
 
 export function fitMap(viewW, viewH, level, top, bottom) {
