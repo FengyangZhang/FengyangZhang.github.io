@@ -12,8 +12,9 @@ import {
   pointAlong,
   tracePath,
 } from '../js/td/layout.js';
-import { CAMPAIGN, GROW, LEVEL1, LEVEL2, LEVEL3, getLevel } from '../js/td/levels.js';
+import { CAMPAIGN, GROW, LEVEL1, LEVEL2, LEVEL3, LEVEL4, getLevel } from '../js/td/levels.js';
 import { SLOTS2 } from '../js/td/level2.js';
+import { WAYPOINTS4 } from '../js/td/level4.js';
 import {
   blankProgress,
   grantCandle,
@@ -33,6 +34,7 @@ import {
   skipBreak,
   startWave,
   step,
+  towerHaste,
   upgradeTower,
   useRage,
   useSkill,
@@ -52,7 +54,7 @@ function holdWave(state) {
 test('level 1 path winds and slots sit off it', () => {
   assert.equal(CAMPAIGN.length, 5);
   assert.deepEqual(CAMPAIGN.map((level) => level.age), [2, 4, 8, 16, 32]);
-  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4', 'age8']);
+  assert.deepEqual(CAMPAIGN.filter((level) => level.implemented).map((level) => level.id), ['age2', 'age4', 'age8', 'age16']);
   assert.equal(getLevel('age4'), LEVEL2);
   assert.equal(getLevel('age8'), LEVEL3);
   assert.ok(countTurns(WAYPOINTS) >= 8);
@@ -600,7 +602,7 @@ test('group attack hits two enemies from level 3', () => {
   assert.equal(earlier.length, 1);
 });
 
-test('berserk unlocks at level 4 and doubles attack speed once', () => {
+test('berserk triples attack speed and raises damage once', () => {
   const level4 = { ...LEVEL3, id: 'age16', age: 16 };
   assert.equal(levelNumber(level4), 4);
   assert.equal(levelSkills(level4).berserk, true);
@@ -609,7 +611,7 @@ test('berserk unlocks at level 4 and doubles attack speed once', () => {
   const opened = createMatch(level4, { intro: false, quiet: true });
   assert.equal(opened.rage, 'ready');
   assert.equal(opened.unlock.name, '狂暴');
-  assert.equal(opened.unlock.text, '5秒内小女孩攻速翻倍（每关一次）');
+  assert.equal(opened.unlock.text, '5秒内攻速变3倍、伤害提高（每关一次）');
 
   function hits(rage) {
     const state = createMatch(level4, { intro: false, quiet: true });
@@ -627,8 +629,8 @@ test('berserk unlocks at level 4 and doubles attack speed once', () => {
   const fast = hits(true);
   assert.equal(fast.rage, 'spent');
   assert.equal(fast.again, false);
-  assert.ok(fast.lost > plain.lost * 1.6, fast.lost + ' vs ' + plain.lost);
-  assert.ok(fast.lost < plain.lost * 2.4, fast.lost + ' vs ' + plain.lost);
+  assert.ok(fast.lost > plain.lost * 3.2, fast.lost + ' vs ' + plain.lost);
+  assert.ok(fast.lost < plain.lost * 5.2, fast.lost + ' vs ' + plain.lost);
 
   const state = createMatch(level4, { intro: false, quiet: true });
   assert.equal(startWave(state, level4), true);
@@ -696,10 +698,142 @@ test('failing a wave retries that same wave', () => {
   assert.ok(later.queue.some((item) => item.type === 'soldierSoft'));
 });
 
+test('level 4 is the high school', () => {
+  assert.equal(getLevel('age16'), LEVEL4);
+  assert.equal(LEVEL4.place, '高中校园');
+  assert.equal(LEVEL4.age, 16);
+  assert.equal(levelNumber(LEVEL4), 4);
+  assert.equal(LEVEL4.helpers.length, 4);
+  assert.deepEqual(LEVEL4.helpers.map((help) => help.id), ['pal', 'bestie', 'mom', 'dad']);
+  assert.equal(LEVEL4.helpers.find((help) => help.id === 'bestie').reveal, true);
+  assert.equal(LEVEL4.helpers.find((help) => help.id === 'bestie').blurb, '拉着路过的人聊天，让他们走慢，还能套出伪装');
+  assert.equal(LEVEL4.waves.length, 4);
+  assert.equal(LEVEL4.waves[3].boss, true);
+  assert.equal(countTurns(WAYPOINTS4), 11);
+  assert.equal(LEVEL4.enemies.exam.name, '高考大魔王');
+  assert.equal(LEVEL4.enemies.exam.summon, 'cut');
+  assert.equal(LEVEL4.enemies.exam.summonCap, 2);
+  assert.equal(LEVEL4.hero.damage, 13);
+  assert.equal(GROW.age16.from, 'sprites/td/girl8.png');
+  assert.equal(GROW.age16.to, 'sprites/td/girl16.png');
+  assert.equal(GROW.age16.fromAge, '八岁');
+  assert.equal(GROW.age16.toAge, '十六岁');
+  const state = createMatch(LEVEL4, { intro: false, quiet: true });
+  assert.equal(state.skill, 'ready');
+  assert.equal(state.rage, 'ready');
+  assert.equal(levelSkills(LEVEL4).group, true);
+  assert.equal(levelSkills(LEVEL4).berserk, true);
+  assert.equal(state.unlock.name, '狂暴');
+  assert.equal(state.unlock.text, '5秒内攻速变3倍、伤害提高（每关一次）');
+  for (const name of ['map4', 'girl16', 'pal', 'bestie', 'mom', 'dad', 'bully', 'student', 'thief', 'cut', 'exam']) {
+    assert.equal(fs.existsSync(path.join(root, 'sprites/td', name + '.png')), true, name);
+  }
+});
+
+test('the top student reveals a disguised thief', () => {
+  const state = createMatch(LEVEL4, { intro: false, quiet: true });
+  const at = pointAlong(LEVEL4.points, 80);
+  state.phase = 'wave';
+  state.queue = [{ type: 'thief', in: 80 }];
+  state.hero.x = 20;
+  state.hero.y = 20;
+  state.hero.cool = 0;
+  state.hero.wind = 0.05;
+  state.enemies.push({
+    id: 1, type: 'thiefSoft', dist: 80, hp: 118, max: 118, flash: 0, stun: 0, rope: 0, slow: 1,
+    skill: 0, boss: false, cloak: true, revealed: false, look: 'student', realLook: 'thief',
+  });
+  step(state, LEVEL4, 0.05);
+  assert.equal(state.enemies[0].revealed, false);
+  assert.equal(state.shots.length, 0);
+  assert.equal(state.enemies[0].hp, 118);
+  const reach = LEVEL4.helpers.find((help) => help.id === 'bestie').range;
+  const slot = LEVEL4.slots.find((item) => Math.hypot(item.x - at.x, item.y - at.y) <= reach);
+  assert.ok(slot, 'a slot near the thief');
+  state.coins = 200;
+  assert.equal(placeTower(state, LEVEL4, slot.id, 'bestie'), true);
+  step(state, LEVEL4, 0.05);
+  assert.equal(state.enemies[0].revealed, true);
+  assert.equal(state.enemies[0].look, 'thief');
+});
+
+test('a friend speeds nearby helpers and not himself', () => {
+  const state = createMatch(LEVEL4, { intro: false, quiet: true });
+  state.coins = 400;
+  const pal = LEVEL4.helpers.find((help) => help.id === 'pal');
+  let home = null;
+  let near = null;
+  for (const slot of LEVEL4.slots) {
+    const other = LEVEL4.slots.find((item) => item !== slot && Math.hypot(item.x - slot.x, item.y - slot.y) <= pal.range);
+    if (other) {
+      home = slot;
+      near = other;
+      break;
+    }
+  }
+  assert.ok(home && near);
+  assert.equal(placeTower(state, LEVEL4, home.id, 'pal'), true);
+  assert.equal(placeTower(state, LEVEL4, near.id, 'mom'), true);
+  assert.equal(towerHaste(state, LEVEL4, near), 1.25);
+  assert.equal(towerHaste(state, LEVEL4, home), 1);
+  state.towers[0].rank = 1;
+  assert.equal(towerHaste(state, LEVEL4, near), 1.4);
+});
+
+test('a plain handful of helpers clears level 4', () => {
+  const plan = [['c', 'bestie'], ['k', 'pal'], ['l', 'dad'], ['p', 'mom']];
+  const state = createMatch(LEVEL4, { intro: false, quiet: true });
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 22000) {
+    if (state.phase === 'build') startWave(state, LEVEL4);
+    const next = plan[state.towers.length];
+    const help = next && LEVEL4.helpers.find((item) => item.id === next[1]);
+    if (help && state.coins >= help.cost) placeTower(state, LEVEL4, next[0], next[1]);
+    else if (!next) for (const tower of state.towers) upgradeTower(state, LEVEL4, tower.slotId);
+    let lead = null;
+    for (const enemy of state.enemies) if (!lead || enemy.dist > lead.dist) lead = enemy;
+    if (lead) {
+      const at = pointAlong(LEVEL4.points, Math.max(0, lead.dist - 16));
+      moveHero(state, LEVEL4, at.x, at.y + 6);
+    }
+    step(state, LEVEL4, 0.05);
+    guard += 1;
+  }
+  assert.equal(state.phase, 'won', 'wave ' + state.wave);
+  assert.equal(state.towers.length, 4, 'towers ' + state.towers.length);
+});
+
+test('the exam boss summons at most two line-cutters', () => {
+  const aura = LEVEL4.enemies.exam.aura;
+  LEVEL4.enemies.exam.aura = 0;
+  try {
+    const state = createMatch(LEVEL4, { intro: false, quiet: true });
+    state.phase = 'wave';
+    state.queue = [{ type: 'exam', in: 99 }];
+    state.enemies.push({
+      id: 1, type: 'exam', dist: 80, hp: 5200, max: 5200, flash: 0, stun: 0, rope: 0, slow: 1,
+      skill: 0.01, boss: true, summons: 0, holdImmune: 0, ice: 0,
+    });
+    for (let i = 0; i < 900; i++) {
+      step(state, LEVEL4, 0.05);
+      for (const enemy of state.enemies) {
+        if (enemy.boss) enemy.dist = 80;
+        else enemy.dist = 40;
+      }
+    }
+    const boss = state.enemies.find((enemy) => enemy.boss);
+    assert.ok(boss);
+    assert.equal(boss.summons, 2);
+    assert.equal(state.enemies.filter((enemy) => enemy.type === 'cut').length, 2);
+  } finally {
+    LEVEL4.enemies.exam.aura = aura;
+  }
+});
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v40/);
+  assert.match(sw, /xingzhu-escape-v42/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
@@ -723,6 +857,11 @@ test('service worker caches the tower defense', () => {
     'sprites/td/map3.png',
     'sprites/td/girl8.png',
     'sprites/td/arch.png',
+    'js/td/level4.js',
+    'sprites/td/map4.png',
+    'sprites/td/girl16.png',
+    'sprites/td/bestie.png',
+    'sprites/td/exam.png',
     'css/game.css',
   ]) {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));

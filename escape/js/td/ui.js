@@ -32,6 +32,11 @@ function portrait(who) {
     '魔法扫帚': 'sprites/td/broom.png',
     '坩埚': 'sprites/td/pot.png',
     '时间沙漏': 'sprites/td/glass.png',
+    '好朋友': 'sprites/td/pal.png',
+    '闺蜜': 'sprites/td/bestie.png',
+    '妈妈': 'sprites/td/mom.png',
+    '爸爸': 'sprites/td/dad.png',
+    '高考大魔王': 'sprites/td/exam.png',
     '黑袍大巫师': 'sprites/td/arch.png',
     '草莓熊': 'sprites/td/bear.png',
     '老师': 'sprites/td/teach.png',
@@ -96,6 +101,7 @@ function heroFace(level) {
   const faces = {
     girl4: 'sprites/td/girl4.png',
     girl8: 'sprites/td/girl8.png',
+    girl16: 'sprites/td/girl16.png',
   };
   return faces[level.heroSprite] || 'sprites/td/toddler-idle.png';
 }

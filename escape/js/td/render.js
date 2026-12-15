@@ -45,6 +45,17 @@ export function loadArt() {
     troll: 'sprites/td/troll.png',
     ghost: 'sprites/td/ghost.png',
     arch: 'sprites/td/arch.png',
+    map4: 'sprites/td/map4.png',
+    girl16: 'sprites/td/girl16.png',
+    pal: 'sprites/td/pal.png',
+    bestie: 'sprites/td/bestie.png',
+    mom: 'sprites/td/mom.png',
+    dad: 'sprites/td/dad.png',
+    bully: 'sprites/td/bully.png',
+    student: 'sprites/td/student.png',
+    thief: 'sprites/td/thief.png',
+    cut: 'sprites/td/cut.png',
+    exam: 'sprites/td/exam.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -209,6 +220,15 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
 
   const mapImg = sheets[level.mapKey || 'map'];
   if (ready(mapImg)) ctx.drawImage(mapImg, 0, 0, level.mapW, level.mapH);
+  if (level.id === 'age16') {
+    ctx.fillStyle = '#143028';
+    ctx.fillRect(28, 146, 46, 18);
+    ctx.fillStyle = '#d7f3e4';
+    ctx.font = '8px Fusion Pixel, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('高考', 31, 154);
+    ctx.fillText('倒计时', 31, 162);
+  }
   else {
     ctx.fillStyle = '#c4a06a';
     ctx.fillRect(0, 0, level.mapW, level.mapH);
@@ -554,6 +574,12 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 4 : 0;
   const foot = at.y + tile * 0.42 - floatY - dance;
   blit(ctx, img, at.x, foot, height);
+  if (enemy.cloak && !enemy.revealed) {
+    ctx.fillStyle = '#2a241c';
+    ctx.font = '11px Fusion Pixel, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('?', at.x, foot - height - 6);
+  }
   if (enemy.slow < 0.95) {
     ctx.fillStyle = '#7eb6e8';
     ctx.fillRect(at.x - 5, foot - 3, 3, 2);

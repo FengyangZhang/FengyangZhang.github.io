@@ -28,16 +28,50 @@ function nearestEnemy(level, state, x, y, range) {
   return enemiesInRange(level, state, x, y, range)[0] || null;
 }
 
+function isHidden(enemy) {
+  return !!(enemy.cloak && !enemy.revealed);
+}
+
 function enemiesInRange(level, state, x, y, range) {
   const found = [];
   for (const enemy of state.enemies) {
-    if (enemy.hp <= 0) continue;
+    if (enemy.hp <= 0 || isHidden(enemy)) continue;
     const at = enemyPos(level, enemy);
     const dist = hypot(x, y, at.x, at.y);
     if (dist <= range) found.push({ enemy, dist });
   }
   found.sort((a, b) => a.dist - b.dist);
   return found.map((item) => item.enemy);
+}
+
+function revealEnemy(enemy) {
+  if (!enemy.cloak || enemy.revealed) return false;
+  enemy.revealed = true;
+  enemy.look = enemy.realLook || enemy.look;
+  enemy.flash = 0.16;
+  return true;
+}
+
+function revealNear(state, level, x, y, range) {
+  for (const enemy of state.enemies) {
+    if (!enemy.cloak || enemy.revealed) continue;
+    const at = enemyPos(level, enemy);
+    if (hypot(x, y, at.x, at.y) <= range) revealEnemy(enemy);
+  }
+}
+
+/** Attack-rate multiplier from 好朋友 standing near this slot. 1.25 means 25% faster. */
+export function towerHaste(state, level, slot) {
+  let rate = 1;
+  for (const other of state.towers) {
+    if (other.slotId === slot.id) continue;
+    const stats = helperDef(level, other);
+    if (!stats || stats.kind !== 'cheer') continue;
+    const home = level.slots.find((item) => item.id === other.slotId);
+    if (!home) continue;
+    if (hypot(home.x, home.y, slot.x, slot.y) <= stats.range) rate = Math.max(rate, stats.rate || 1.25);
+  }
+  return rate;
 }
 
 /** 1-based campaign slot. Age 2 is 1, age 16 is 4. */
@@ -59,7 +93,7 @@ export function levelSkills(level) {
 export const SKILL_CARDS = {
   2: { name: '定身', text: '所有敌人定住3秒（每关一次）' },
   3: { name: '群体攻击', text: '小女孩每次同时攻击两个敌人' },
-  4: { name: '狂暴', text: '5秒内小女孩攻速翻倍（每关一次）' },
+  4: { name: '狂暴', text: '5秒内攻速变3倍、伤害提高（每关一次）' },
 };
 
 function unlockCard(level) {
@@ -160,7 +194,10 @@ function spawnEnemy(state, level, type, dist) {
     boss: !!def.boss,
     air: !!def.air,
     slip: !!def.slip,
-    look: def.look || type,
+    cloak: !!def.cloak,
+    revealed: false,
+    realLook: def.look || type,
+    look: def.cloak ? (def.disguise || def.look || type) : (def.look || type),
     summons: 0,
     holdImmune: 0,
   };
@@ -659,15 +696,29 @@ export function step(state, level, dt) {
     state.events.push({ type: 'roar' });
   }
 
+  revealNear(state, level, state.hero.x, state.hero.y, 36);
   for (const tower of state.towers) {
     const stats = helperDef(level, tower);
     const slot = level.slots.find((item) => item.id === tower.slotId);
     if (!stats || !slot) continue;
-    tower.cool -= dt;
+    if (stats.reveal) revealNear(state, level, slot.x, slot.y, stats.range);
+    tower.cool -= dt * towerHaste(state, level, slot);
     tower.pose = Math.max(0, (tower.pose || 0) - dt);
+    if (stats.kind === 'cheer') {
+      if (tower.cool <= 0 && stats.damage > 0) {
+        const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
+        if (target) {
+          fire(state, level, slot.x, slot.y - 8, target, stats.shotSpeed || 260, stats.damage, 0, 'bolt');
+          tower.cool = stats.cooldown || 1.1;
+          tower.pose = 0.24;
+        }
+      }
+      continue;
+    }
     if (stats.kind === 'slow') {
       let caught = false;
       for (const enemy of state.enemies) {
+        if (isHidden(enemy)) continue;
         const at = enemyPos(level, enemy);
         if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) {
           const resist = enemy.air || enemy.slip;
@@ -704,6 +755,7 @@ export function step(state, level, dt) {
     if (stats.kind === 'roar') {
       let hit = false;
       for (const enemy of state.enemies) {
+        if (isHidden(enemy)) continue;
         const at = enemyPos(level, enemy);
         if (hypot(slot.x, slot.y, at.x, at.y) <= stats.range) {
           hurt(state, level, enemy, stats.damage, 0);
@@ -726,7 +778,9 @@ export function step(state, level, dt) {
   }
 
   const hero = state.hero;
-  const haste = state.rage === 'busy' ? 2 : 1;
+  const raging = state.rage === 'busy';
+  const haste = raging ? 3 : 1;
+  const heroDamage = raging ? Math.round(level.hero.damage * 1.5) : level.hero.damage;
   hero.cool -= dt * haste;
   if (hero.wind > 0 && hero.cool <= 0) {
     hero.wind -= dt * haste;
@@ -742,7 +796,7 @@ export function step(state, level, dt) {
           hero.y - dy,
           target,
           level.hero.shotSpeed,
-          level.hero.damage,
+          heroDamage,
           0,
           index === 0 ? 'block' : 'spark',
         );
