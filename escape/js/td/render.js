@@ -396,20 +396,27 @@ function drawGirlProjectile(ctx, shot, sy) {
     ctx.fill();
   } else if (style === 'girl8') {
     ctx.rotate(Math.atan2(uy, ux));
-    ctx.strokeStyle = 'rgba(255, 236, 180, 0.85)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#3c2212';
+    ctx.lineWidth = 5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-16, 2);
-    ctx.quadraticCurveTo(-8, -4, 0, 0);
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(2, 0);
     ctx.stroke();
-    ctx.fillStyle = '#fff1c2';
+    ctx.strokeStyle = '#d7a15a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#ffe98a';
     ctx.beginPath();
-    ctx.ellipse(2, 0, 4.5, 2.6, 0, 0, Math.PI * 2);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(4, -5);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(4, 5);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#e7a23a';
+    ctx.fillStyle = '#fff8d0';
     ctx.beginPath();
-    ctx.ellipse(3.2, 0, 2, 1.4, 0, 0, Math.PI * 2);
+    ctx.arc(5.5, 0, 1.6, 0, Math.PI * 2);
     ctx.fill();
   } else if (style === 'girl16') {
     ctx.rotate(Math.atan2(uy, ux));
