@@ -66,7 +66,7 @@ export function towerHaste(state, level, slot) {
   for (const other of state.towers) {
     if (other.slotId === slot.id) continue;
     const stats = helperDef(level, other);
-    if (!stats || stats.kind !== 'cheer') continue;
+    if (!stats || stats.kind !== 'cheer' || (other.mute || 0) > 0) continue;
     const home = level.slots.find((item) => item.id === other.slotId);
     if (!home) continue;
     if (hypot(home.x, home.y, slot.x, slot.y) <= stats.range) rate = Math.max(rate, stats.rate || 1.25);
@@ -156,11 +156,19 @@ export function hurt(state, level, enemy, amount, stun = 0) {
   const def = level.enemies[enemy.type];
   let taken = amount;
   if (amount > 0 && def?.armor) taken = Math.max(1, Math.round(amount * def.armor));
+  let blamed = false;
+  if (taken > 0 && def?.blame && (enemy.blameCd || 0) <= 0) {
+    taken = Math.max(1, Math.round(taken * (def.blameKeep ?? 0.6)));
+    enemy.burst = def.burstTime || 0.8;
+    enemy.blameCd = def.blameEvery || 2.6;
+    blamed = true;
+  }
   if (taken > 0) {
     enemy.hp -= taken;
     enemy.flash = 0.08;
     const at = enemyPos(level, enemy);
     pushFx(state, { kind: 'num', x: at.x, y: at.y - 16, text: String(taken), life: 0.45 });
+    if (blamed) pushFx(state, { kind: 'num', x: at.x, y: at.y - 28, text: '甩锅', life: 0.7 });
     pushFx(state, { kind: 'puff', x: at.x, y: at.y - 8, life: 0.22 });
     state.events.push({ type: 'hit' });
   }
@@ -200,6 +208,9 @@ function spawnEnemy(state, level, type, dist) {
     look: def.cloak ? (def.disguise || def.look || type) : (def.look || type),
     summons: 0,
     holdImmune: 0,
+    burst: 0,
+    blameCd: 0,
+    meet: def.silence ? (def.meetIn ?? 5) : 0,
   };
   state.enemies.push(enemy);
   if (!state.met[type]) {
@@ -696,14 +707,41 @@ export function step(state, level, dt) {
     state.events.push({ type: 'roar' });
   }
 
+  for (const enemy of state.enemies) {
+    const def = level.enemies[enemy.type];
+    if (!def?.silence || enemy.boss || enemy.stun > 0) continue;
+    enemy.meet -= dt;
+    if (enemy.meet > 0) continue;
+    enemy.meet = def.meetEvery || 8;
+    if (state.towers.some((tower) => (tower.mute || 0) > 0)) continue;
+    const here = enemyPos(level, enemy);
+    let best = null;
+    let bestD = def.meetRange || 110;
+    for (const tower of state.towers) {
+      const home = level.slots.find((item) => item.id === tower.slotId);
+      if (!home) continue;
+      const dist = hypot(here.x, here.y, home.x, home.y);
+      if (dist <= bestD) {
+        best = tower;
+        bestD = dist;
+      }
+    }
+    if (!best) continue;
+    best.mute = def.silence;
+    const home = level.slots.find((item) => item.id === best.slotId);
+    pushFx(state, { kind: 'num', x: home.x, y: home.y - 28, text: '开会', life: 0.8 });
+  }
+
   revealNear(state, level, state.hero.x, state.hero.y, 36);
   for (const tower of state.towers) {
     const stats = helperDef(level, tower);
     const slot = level.slots.find((item) => item.id === tower.slotId);
     if (!stats || !slot) continue;
-    if (stats.reveal) revealNear(state, level, slot.x, slot.y, stats.range);
+    tower.mute = Math.max(0, (tower.mute || 0) - dt);
     tower.cool -= dt * towerHaste(state, level, slot);
     tower.pose = Math.max(0, (tower.pose || 0) - dt);
+    if (tower.mute > 0) continue;
+    if (stats.reveal) revealNear(state, level, slot.x, slot.y, stats.range);
     if (stats.kind === 'cheer') {
       if (tower.cool <= 0 && stats.damage > 0) {
         const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
@@ -845,6 +883,11 @@ export function step(state, level, dt) {
   for (const enemy of state.enemies) {
     const def = level.enemies[enemy.type];
     let speed = def.speed;
+    if ((enemy.burst || 0) > 0) {
+      speed *= def.burst || 1.7;
+      enemy.burst = Math.max(0, enemy.burst - dt);
+    }
+    if ((enemy.blameCd || 0) > 0) enemy.blameCd = Math.max(0, enemy.blameCd - dt);
     if (enemy.stun > 0) speed = 0;
     else speed *= enemy.slow;
     enemy.dist += speed * dt;

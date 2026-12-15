@@ -332,7 +332,10 @@ function frame(now) {
   const hudBottom = status ? status.offsetTop + status.offsetHeight : top;
   document.documentElement.style.setProperty('--hud-bottom', hudBottom + 'px');
   document.documentElement.style.setProperty('--dock-reserve', dockReserve + 'px');
-  if (level) mapView = fitMap(view.w, view.h, level, top, bottom);
+  const celebrating = state?.phase === 'won' && level?.id === 'age32';
+  const fitTop = celebrating ? 0 : (level?.id === 'age32' ? hudBottom : top);
+  const fitBottom = celebrating ? 0 : bottom;
+  if (level) mapView = fitMap(view.w, view.h, level, fitTop, fitBottom);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
   if (screen === 'play' && level && state) {

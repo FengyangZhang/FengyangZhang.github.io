@@ -303,6 +303,12 @@ html, body {
   object-fit: contain;
   image-rendering: pixelated;
 }
+.helper img[src$="hubby.png"] {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  object-position: top center;
+}
 .helper span { color: #8a5a32; }
 .helper-main:disabled { opacity: 0.4; }
 .toast {
@@ -377,6 +383,98 @@ html, body {
   padding: 10px 12px;
 }
 .sheet.end h2 { font-size: 22px; margin: 4px 0; }
+.finale-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  pointer-events: auto;
+  background:
+    radial-gradient(circle at 18% 16%, rgba(255, 196, 72, 0.35), transparent 36%),
+    radial-gradient(circle at 82% 22%, rgba(255, 112, 72, 0.28), transparent 34%),
+    linear-gradient(180deg, rgba(18, 28, 52, 0.42), rgba(26, 18, 12, 0.78));
+}
+.finale-card {
+  width: min(340px, 100%);
+  text-align: center;
+  background: #f3e2c0;
+  border: 3px solid #6b4228;
+  padding: 16px 14px 14px;
+  box-shadow: 0 8px 0 rgba(26, 18, 12, 0.28);
+}
+.finale-card h2 { margin: 4px 0; font-size: 28px; }
+.finale-card p { margin: 4px 0; }
+.finale-card .candle-row {
+  justify-content: center;
+  margin: 6px auto 8px;
+  padding: 16px 12px 6px;
+  gap: 8px;
+  overflow: visible;
+}
+.finale-card .pixel-candle {
+  width: 10px;
+  height: 22px;
+}
+.finale-card .pixel-candle.lit::before {
+  left: 2px;
+  top: -12px;
+  width: 2px;
+  height: 2px;
+  background: #fff6d0;
+  box-shadow:
+    -2px 2px #e07020,
+    0 2px #ffb020,
+    2px 2px #e07020,
+    4px 2px #c45a14,
+    -2px 0 #ffd060,
+    2px 0 #ffd060,
+    4px 0 #e07020,
+    -2px -2px #ffd060,
+    0 -2px #fff6d0,
+    2px -2px #ffd060,
+    0 -4px #fff6d0,
+    2px -4px #ffe9a0;
+  animation: candle-flicker 0.42s steps(2, end) infinite;
+}
+.finale-card .pixel-candle:nth-child(2).lit::before { animation-delay: 0.1s; }
+.finale-card .pixel-candle:nth-child(3).lit::before { animation-delay: 0.22s; }
+.finale-card .pixel-candle:nth-child(4).lit::before { animation-delay: 0.08s; }
+.finale-card .pixel-candle:nth-child(5).lit::before { animation-delay: 0.3s; }
+@keyframes candle-flicker {
+  0%, 45% { transform: translateY(0); }
+  55%, 100% {
+    transform: translateY(2px);
+    box-shadow:
+      -2px 2px #c45a14,
+      0 2px #e07020,
+      2px 2px #c45a14,
+      4px 2px #a84810,
+      -2px 0 #ffb020,
+      2px 0 #ffd060,
+      4px 0 #e07020,
+      0 -2px #fff6d0,
+      2px -2px #ffd060;
+  }
+}
+.finale-card .btn { margin-top: 10px; }
+.finale-card img.finale-cake {
+  width: 128px;
+  height: 96px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: transparent;
+  border: 0;
+  margin: 0 auto;
+}
+.confetti {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  box-shadow: 8px 6px 0 currentColor;
+}
 .sheet.end p { margin: 2px 0 8px; }
 .big-candle { width: 18px; height: 32px; }
 .big-candle::before { left: 4px; top: -12px; width: 8px; height: 12px; }
