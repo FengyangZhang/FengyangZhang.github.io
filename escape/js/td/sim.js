@@ -1,5 +1,6 @@
 /** Pure tower-defense rules. Rendering and audio listen to the returned state. */
 
+import { CAMPAIGN } from './levels.js';
 import { COLS, ROWS, cellCenter, isBlocked, pointAlong } from './layout.js';
 
 function helperDef(level, tower) {
@@ -24,17 +25,61 @@ function enemyPos(level, enemy) {
 }
 
 function nearestEnemy(level, state, x, y, range) {
-  let best = null;
-  let bestD = range;
+  return enemiesInRange(level, state, x, y, range)[0] || null;
+}
+
+function enemiesInRange(level, state, x, y, range) {
+  const found = [];
   for (const enemy of state.enemies) {
+    if (enemy.hp <= 0) continue;
     const at = enemyPos(level, enemy);
     const dist = hypot(x, y, at.x, at.y);
-    if (dist <= bestD) {
-      best = enemy;
-      bestD = dist;
-    }
+    if (dist <= range) found.push({ enemy, dist });
   }
-  return best;
+  found.sort((a, b) => a.dist - b.dist);
+  return found.map((item) => item.enemy);
+}
+
+/** 1-based campaign slot. Age 2 is 1, age 16 is 4. */
+export function levelNumber(level) {
+  const idx = CAMPAIGN.findIndex((item) => item.id === level?.id);
+  return idx < 0 ? 0 : idx + 1;
+}
+
+export function levelSkills(level) {
+  const number = levelNumber(level);
+  return {
+    number,
+    freeze: number >= 2,
+    group: number >= 3,
+    berserk: number >= 4,
+  };
+}
+
+export const SKILL_CARDS = {
+  2: { name: '定身', text: '所有敌人定住3秒（每关一次）' },
+  3: { name: '群体攻击', text: '小女孩每次同时攻击两个敌人' },
+  4: { name: '狂暴', text: '5秒内小女孩攻速翻倍（每关一次）' },
+};
+
+function unlockCard(level) {
+  const card = SKILL_CARDS[levelNumber(level)];
+  if (!card) return null;
+  return { name: card.name, text: card.text, life: 6.5 };
+}
+
+function heroTargets(level, state) {
+  const hero = state.hero;
+  const pool = enemiesInRange(level, state, hero.x, hero.y, level.hero.range);
+  const aimed = pool.find((enemy) => enemy.id === hero.aim);
+  const first = aimed || pool[0];
+  if (!first) return [];
+  const targets = [first];
+  if (levelSkills(level).group) {
+    const second = pool.find((enemy) => enemy !== first);
+    if (second) targets.push(second);
+  }
+  return targets;
 }
 
 function pushFx(state, fx) {
@@ -171,8 +216,11 @@ export function createMatch(level, opts = {}) {
     quiet: !!opts.quiet,
     met: {},
     seenName: {},
-    skill: 'ready',
+    skill: levelSkills(level).freeze ? 'ready' : 'none',
     skillLeft: 0,
+    rage: levelSkills(level).berserk ? 'ready' : 'none',
+    rageLeft: 0,
+    unlock: unlockCard(level),
     enemyTip: null,
     guide: showIntro ? null : { life: 6.5 },
   };
@@ -204,10 +252,13 @@ function rememberWave(state) {
     heroY: state.hero.y,
     skill: state.skill,
     skillLeft: state.skillLeft,
+    rage: state.rage,
+    rageLeft: state.rageLeft,
   };
 }
 
 export const SKILL_FREEZE = 3;
+export const RAGE_TIME = 5;
 
 function freezeField(state) {
   for (const enemy of state.enemies) {
@@ -225,6 +276,20 @@ export function useSkill(state) {
   freezeField(state);
   pushFx(state, { kind: 'freeze', life: 0.45 });
   state.events.push({ type: 'skill' });
+  return true;
+}
+
+export function useRage(state) {
+  if (!state || state.phase !== 'wave' || state.rage !== 'ready') return false;
+  state.rage = 'busy';
+  state.rageLeft = RAGE_TIME;
+  state.events.push({ type: 'skill' });
+  return true;
+}
+
+export function dismissUnlock(state) {
+  if (!state?.unlock) return false;
+  state.unlock = null;
   return true;
 }
 
@@ -253,6 +318,8 @@ export function retryWave(state) {
   state.shake = 0;
   state.skill = mark.skill;
   state.skillLeft = mark.skillLeft;
+  state.rage = mark.rage;
+  state.rageLeft = mark.rageLeft;
   return true;
 }
 
@@ -563,7 +630,6 @@ export function step(state, level, dt) {
       for (const enemy of state.enemies) enemy.ice = 0;
     }
   }
-
   for (const enemy of state.enemies) {
     enemy.flash = Math.max(0, enemy.flash - dt);
     const wasHeld = enemy.stun > 0;
@@ -660,14 +726,28 @@ export function step(state, level, dt) {
   }
 
   const hero = state.hero;
-  hero.cool -= dt;
+  const haste = state.rage === 'busy' ? 2 : 1;
+  hero.cool -= dt * haste;
   if (hero.wind > 0 && hero.cool <= 0) {
-    hero.wind -= dt;
+    hero.wind -= dt * haste;
     if (hero.wind <= 0) {
-      const aimed = state.enemies.find((enemy) => enemy.id === hero.aim);
-      const target = aimed || nearestEnemy(level, state, hero.x, hero.y, level.hero.range);
-      if (target) {
-        fire(state, level, hero.x, hero.y - 16, target, level.hero.shotSpeed, level.hero.damage, 0, 'block');
+      const targets = heroTargets(level, state);
+      targets.forEach((target, index) => {
+        const dx = index === 0 ? -6 : 8;
+        const dy = index === 0 ? 16 : 22;
+        fire(
+          state,
+          level,
+          hero.x + dx,
+          hero.y - dy,
+          target,
+          level.hero.shotSpeed,
+          level.hero.damage,
+          0,
+          index === 0 ? 'block' : 'spark',
+        );
+      });
+      if (targets.length) {
         hero.wind = 0;
         hero.toss = 0.16;
         hero.cool = level.hero.cooldown;
@@ -678,6 +758,13 @@ export function step(state, level, dt) {
     if (target) {
       hero.wind = 0.18;
       hero.aim = target.id;
+    }
+  }
+  if (state.rage === 'busy') {
+    state.rageLeft = Math.max(0, state.rageLeft - dt);
+    if (state.rageLeft <= 0.0001) {
+      state.rageLeft = 0;
+      state.rage = 'spent';
     }
   }
 

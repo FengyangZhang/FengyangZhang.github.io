@@ -25,12 +25,16 @@ import {
   hurt,
   moveHero,
   placeTower,
+  dismissUnlock,
+  levelNumber,
+  levelSkills,
   retryWave,
   sellTower,
   skipBreak,
   startWave,
   step,
   upgradeTower,
+  useRage,
   useSkill,
 } from '../js/td/sim.js';
 
@@ -141,53 +145,73 @@ test('coin rewards are about 15 percent higher', () => {
   assert.equal(LEVEL2.enemies.teach.coins, 21);
 });
 
-test('the girl skill freezes a boss for 3 seconds', () => {
+test('level 1 has no active skill', () => {
   const state = fresh();
-  state.quiet = true;
+  assert.equal(levelNumber(LEVEL1), 1);
+  assert.equal(levelSkills(LEVEL1).freeze, false);
+  assert.equal(levelSkills(LEVEL1).group, false);
+  assert.equal(levelSkills(LEVEL1).berserk, false);
+  assert.equal(state.skill, 'none');
+  assert.equal(state.rage, 'none');
+  assert.equal(state.unlock, null);
   holdWave(state);
+  assert.equal(useSkill(state), false);
+  assert.equal(useRage(state), false);
+  assert.equal(state.skill, 'none');
+});
+
+test('the girl skill freezes a boss for 3 seconds', () => {
+  const state = createMatch(LEVEL2, { intro: false, quiet: true });
+  assert.equal(levelSkills(LEVEL2).freeze, true);
+  assert.equal(state.skill, 'ready');
+  assert.equal(state.unlock.name, '定身');
+  assert.equal(state.unlock.text, '所有敌人定住3秒（每关一次）');
+  assert.equal(dismissUnlock(state), true);
+  assert.equal(state.unlock, null);
+  state.phase = 'wave';
+  state.queue = [{ type: 'runner', in: 80 }];
   state.enemies.push({
-    id: 8, type: 'bear', dist: 40, hp: 500, max: 500, flash: 0, stun: 0, rope: 0, slow: 1, skill: 30, boss: true, holdImmune: 3, summons: 0, ice: 0,
+    id: 8, type: 'teach', dist: 40, hp: 500, max: 500, flash: 0, stun: 0, rope: 0, slow: 1, skill: 30, boss: true, holdImmune: 3, summons: 0, ice: 0,
   });
-  const bear = state.enemies[0];
+  const boss = state.enemies[0];
   assert.equal(useSkill(state), true);
-  assert.equal(bear.holdImmune, 0);
-  assert.ok(bear.stun >= 2.9, String(bear.stun));
-  const held = bear.dist;
-  for (let i = 0; i < 50; i++) step(state, LEVEL1, 0.05);
-  assert.equal(bear.dist, held);
+  assert.equal(boss.holdImmune, 0);
+  assert.ok(boss.stun >= 2.9, String(boss.stun));
+  const held = boss.dist;
+  for (let i = 0; i < 50; i++) step(state, LEVEL2, 0.05);
+  assert.equal(boss.dist, held);
   assert.equal(useSkill(state), false);
-  for (let i = 0; i < 20; i++) step(state, LEVEL1, 0.05);
+  for (let i = 0; i < 20; i++) step(state, LEVEL2, 0.05);
   assert.equal(state.skill, 'spent');
-  assert.ok(bear.dist > held);
+  assert.ok(boss.dist > held);
   assert.equal(useSkill(state), false);
+  assert.equal(levelSkills(LEVEL3).freeze, true);
 });
 
 test('a wave retry restores the skill charge from before that wave', () => {
-  const state = fresh();
-  state.quiet = true;
+  const state = createMatch(LEVEL2, { intro: false, quiet: true });
   assert.equal(useSkill(state), false);
-  assert.equal(startWave(state, LEVEL1), true);
+  assert.equal(startWave(state, LEVEL2), true);
   state.enemies.push({
-    id: 3, type: 'crab', dist: 10, hp: 40, max: 40, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+    id: 3, type: 'runner', dist: 10, hp: 40, max: 40, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
   });
   assert.equal(useSkill(state), true);
   state.enemies.push({
-    id: 4, type: 'crab', dist: LEVEL1.pathLen, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false,
+    id: 4, type: 'runner', dist: LEVEL2.pathLen, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false,
   });
-  step(state, LEVEL1, 0.05);
+  step(state, LEVEL2, 0.05);
   assert.equal(state.phase, 'lost');
   assert.equal(retryWave(state), true);
   assert.equal(state.skill, 'ready');
   assert.equal(state.phase, 'build');
 
-  const later = fresh();
-  later.quiet = true;
+  const later = createMatch(LEVEL2, { intro: false, quiet: true });
   later.skill = 'spent';
-  assert.equal(startWave(later, LEVEL1), true);
+  assert.equal(startWave(later, LEVEL2), true);
   later.enemies.push({
-    id: 5, type: 'crab', dist: LEVEL1.pathLen, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false,
+    id: 5, type: 'runner', dist: LEVEL2.pathLen, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false,
   });
-  step(later, LEVEL1, 0.05);
+  step(later, LEVEL2, 0.05);
   assert.equal(retryWave(later), true);
   assert.equal(later.skill, 'spent');
 });
@@ -531,6 +555,97 @@ test('a plain handful of helpers clears level 3', () => {
   assert.ok(state.towers.length >= 3 && state.towers.length <= 5, 'towers ' + state.towers.length);
 });
 
+function foe(id, type, dist) {
+  return {
+    id, type, dist, hp: 400, max: 400, flash: 0, stun: 0, rope: 0, slow: 1, skill: 0, boss: false, ice: 0,
+  };
+}
+
+function shotsAfterWind(level, enemies) {
+  const slow = { ...level, hero: { ...level.hero, shotSpeed: 20 } };
+  const state = createMatch(slow, { intro: false, quiet: true });
+  const at = pointAlong(slow.points, enemies[0].dist);
+  state.phase = 'wave';
+  state.queue = [{ type: enemies[0].type, in: 80 }];
+  state.hero.x = at.x;
+  state.hero.y = at.y;
+  state.hero.cool = 0;
+  state.hero.wind = 0.05;
+  state.hero.aim = enemies[0].id;
+  state.enemies = enemies;
+  step(state, slow, 0.05);
+  return state.shots;
+}
+
+test('group attack hits two enemies from level 3', () => {
+  assert.equal(levelNumber(LEVEL3), 3);
+  assert.equal(levelSkills(LEVEL3).group, true);
+  assert.equal(levelSkills(LEVEL2).group, false);
+  const opened = createMatch(LEVEL3, { intro: false, quiet: true });
+  assert.equal(opened.unlock.name, '群体攻击');
+  assert.equal(opened.unlock.text, '小女孩每次同时攻击两个敌人');
+
+  const pair = shotsAfterWind(LEVEL3, [foe(1, 'robe', 20), foe(2, 'robe', 70)]);
+  assert.equal(pair.length, 2);
+  assert.deepEqual(pair.map((shot) => shot.targetId).sort(), [1, 2]);
+  assert.equal(pair[0].damage, pair[1].damage);
+  assert.equal(pair[0].damage, LEVEL3.hero.damage);
+  assert.ok(pair.some((shot) => shot.kind === 'spark'));
+
+  const solo = shotsAfterWind(LEVEL3, [foe(1, 'robe', 20)]);
+  assert.equal(solo.length, 1);
+  assert.equal(solo[0].targetId, 1);
+
+  const earlier = shotsAfterWind(LEVEL2, [foe(1, 'runner', 20), foe(2, 'runner', 70)]);
+  assert.equal(earlier.length, 1);
+});
+
+test('berserk unlocks at level 4 and doubles attack speed once', () => {
+  const level4 = { ...LEVEL3, id: 'age16', age: 16 };
+  assert.equal(levelNumber(level4), 4);
+  assert.equal(levelSkills(level4).berserk, true);
+  assert.equal(levelSkills(LEVEL3).berserk, false);
+  assert.equal(levelSkills({ id: 'age32' }).berserk, true);
+  const opened = createMatch(level4, { intro: false, quiet: true });
+  assert.equal(opened.rage, 'ready');
+  assert.equal(opened.unlock.name, '狂暴');
+  assert.equal(opened.unlock.text, '5秒内小女孩攻速翻倍（每关一次）');
+
+  function hits(rage) {
+    const state = createMatch(level4, { intro: false, quiet: true });
+    state.phase = 'wave';
+    state.queue = [{ type: 'robe', in: 90 }];
+    const at = pointAlong(level4.points, 40);
+    state.hero.x = at.x;
+    state.hero.y = at.y;
+    state.enemies.push({ ...foe(1, 'robe', 40), hp: 8000, max: 8000 });
+    if (rage) assert.equal(useRage(state), true);
+    for (let i = 0; i < 100; i++) step(state, level4, 0.05);
+    return { lost: 8000 - state.enemies[0].hp, rage: state.rage, again: useRage(state) };
+  }
+  const plain = hits(false);
+  const fast = hits(true);
+  assert.equal(fast.rage, 'spent');
+  assert.equal(fast.again, false);
+  assert.ok(fast.lost > plain.lost * 1.6, fast.lost + ' vs ' + plain.lost);
+  assert.ok(fast.lost < plain.lost * 2.4, fast.lost + ' vs ' + plain.lost);
+
+  const state = createMatch(level4, { intro: false, quiet: true });
+  assert.equal(startWave(state, level4), true);
+  assert.equal(useRage(state), true);
+  state.enemies.push({ ...foe(4, 'robe', level4.pathLen), hp: 80, max: 80 });
+  step(state, level4, 0.05);
+  assert.equal(state.phase, 'lost');
+  assert.equal(retryWave(state), true);
+  assert.equal(state.rage, 'ready');
+  state.rage = 'spent';
+  assert.equal(startWave(state, level4), true);
+  state.enemies.push({ ...foe(5, 'robe', level4.pathLen), hp: 80, max: 80 });
+  step(state, level4, 0.05);
+  assert.equal(retryWave(state), true);
+  assert.equal(state.rage, 'spent');
+});
+
 test('failing a wave retries that same wave', () => {
   const state = fresh();
   state.quiet = true;
@@ -584,7 +699,7 @@ test('failing a wave retries that same wave', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v39/);
+  assert.match(sw, /xingzhu-escape-v40/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

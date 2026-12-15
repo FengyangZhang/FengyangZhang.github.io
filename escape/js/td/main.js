@@ -24,6 +24,8 @@ import {
   skipBreak,
   retryWave,
   startWave,
+  dismissUnlock,
+  useRage,
   useSkill,
   step,
   upgradeTower,
@@ -119,6 +121,7 @@ function finishGrow() {
 function beginLevel(id) {
   level = getLevel(id || 'age2');
   if (!level) return;
+  if (previewingRage()) level = { ...level, id: 'age16' };
   state = createMatch(level, { lit: litAtStart(progress, level) });
   selected = null;
   armed = null;
@@ -168,8 +171,12 @@ app.addEventListener('click', (event) => {
   if (act === 'talk') {
     if (state.line < level.intro.length - 1) state.line += 1;
     else dismissIntro(state);
+  } else if (act === 'dismiss-unlock') {
+    dismissUnlock(state);
   } else if (act === 'skill') {
     useSkill(state);
+  } else if (act === 'rage') {
+    useRage(state);
   } else if (act === 'wave') {
     armed = null;
     if (state.countdown != null) skipBreak(state, level);
@@ -309,6 +316,10 @@ let dockReserve = 180;
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
+  if (state?.unlock) {
+    state.unlock.life -= dt;
+    if (state.unlock.life <= 0) state.unlock = null;
+  }
   if (state && state.phase !== 'intro') step(state, level, dt);
   rewardIfWon();
   playEvents();
@@ -342,6 +353,11 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
   });
+}
+
+function previewingRage() {
+  const params = new URLSearchParams(location.search);
+  return params.has('dev') && params.get('preview') === 'rage';
 }
 
 const params = new URLSearchParams(location.search);
