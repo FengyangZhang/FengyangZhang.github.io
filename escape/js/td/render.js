@@ -16,7 +16,7 @@ function load(src) {
 export function loadArt() {
   const files = {
     map: 'sprites/td/map.png',
-    hero: 'sprites/toddler.png',
+    hero: 'sprites/td/toddler-walk.png',
     cowboy: 'sprites/td/cowboy.png',
     dino: 'sprites/td/dino.png',
     slinky: 'sprites/td/slinky.png',
@@ -252,8 +252,9 @@ function drawHero(ctx, state, level, showRange) {
   }
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
-  const frameW = 24;
-  const frameH = 50;
+  // The nursery keeps sprites/toddler.png at 24×50. This sheet is the TD copy.
+  const frameW = 14;
+  const frameH = 30;
   groundShadow(ctx, hero.x, hero.y + 1, frameW);
   ctx.drawImage(
     sheet,

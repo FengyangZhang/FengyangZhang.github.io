@@ -980,10 +980,18 @@ test('characters share one pixel scale', () => {
   const girl = pngSize('sprites/td/girl32.png');
   assert.ok(girl.h >= 40 && girl.h <= 52);
   assert.ok(girl.w >= 16 && girl.w <= 28);
-  for (const name of ['girl4.png', 'girl8.png', 'girl16.png']) {
-    const size = pngSize('sprites/td/' + name);
+  const g4 = pngSize('sprites/td/girl4.png');
+  const g8 = pngSize('sprites/td/girl8.png');
+  const g16 = pngSize('sprites/td/girl16.png');
+  for (const [name, size] of [['girl4.png', g4], ['girl8.png', g8], ['girl16.png', g16]]) {
     assert.ok(size.h >= 36 && size.h <= 48, name);
   }
+  assert.ok(g4.h < g8.h && g8.h < g16.h && g16.h < girl.h);
+  const idle = pngSize('sprites/td/toddler-idle.png');
+  const walk = pngSize('sprites/td/toddler-walk.png');
+  assert.ok(idle.h < g4.h);
+  assert.equal(walk.w, 56);
+  assert.equal(walk.h, 120);
   for (const name of ['cowboy.png', 'hubby.png', 'mom.png', 'dora.png', 'pal.png']) {
     const size = pngSize('sprites/td/' + name);
     assert.ok(size.h <= 36 && size.h >= 28, name);
@@ -1014,13 +1022,14 @@ test('placing, upgrading, and skills emit their sounds', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v47/);
+  assert.match(sw, /xingzhu-escape-v48/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
   const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
   assert.doesNotMatch(render, /slow < 0\.95[\s\S]{0,120}height \* 0\.7/);
   assert.match(sw, /toddler-idle\.png/);
+  assert.match(sw, /toddler-walk\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',

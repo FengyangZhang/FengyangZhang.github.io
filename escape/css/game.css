@@ -159,9 +159,11 @@ html, body {
   font: inherit;
 }
 .skill img {
-  width: 28px;
-  height: 32px;
+  width: auto;
+  height: 28px;
+  max-width: 36px;
   object-fit: contain;
+  object-position: center bottom;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
@@ -542,11 +544,12 @@ html, body {
 .grow-from, .grow-to {
   position: absolute;
   left: 50%;
-  bottom: 10px;
-  height: 220px;
+  bottom: 8px;
+  height: auto;
   width: auto;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  transform-origin: center bottom;
 }
 .grow-from { animation: grow-out 3.2s ease forwards; }
 .grow-to { opacity: 0; animation: grow-in 3.2s ease forwards; }
@@ -561,15 +564,15 @@ html, body {
 .grow p { margin: 0; font-size: 22px; }
 .grow span { opacity: 0.8; }
 @keyframes grow-out {
-  0% { opacity: 1; transform: translateX(-50%) scale(1); }
-  40% { opacity: 1; transform: translateX(-50%) scale(1.08); filter: brightness(1.4); }
-  68% { opacity: 0; transform: translateX(-50%) scale(1.35); filter: brightness(2); }
-  100% { opacity: 0; transform: translateX(-50%) scale(1.35); }
+  0% { opacity: 1; transform: translateX(-50%) scale(4); }
+  40% { opacity: 1; transform: translateX(-50%) scale(4.25); filter: brightness(1.4); }
+  68% { opacity: 0; transform: translateX(-50%) scale(4.7); filter: brightness(2); }
+  100% { opacity: 0; transform: translateX(-50%) scale(4.7); }
 }
 @keyframes grow-in {
-  0%, 42% { opacity: 0; transform: translateX(-50%) scale(0.55); }
-  72% { opacity: 1; transform: translateX(-50%) scale(1.12); filter: brightness(1.7); }
-  100% { opacity: 1; transform: translateX(-50%) scale(1); filter: none; }
+  0%, 42% { opacity: 0; transform: translateX(-50%) scale(2.4); }
+  72% { opacity: 1; transform: translateX(-50%) scale(4.4); filter: brightness(1.7); }
+  100% { opacity: 1; transform: translateX(-50%) scale(4); filter: none; }
 }
 @keyframes grow-pop {
   0%, 28% { opacity: 0; transform: scale(0.2); }

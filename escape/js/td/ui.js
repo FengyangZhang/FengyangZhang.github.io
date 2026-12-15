@@ -141,6 +141,15 @@ function skillButtons(level, state) {
   return '<div class="skills">' + buttons.join('') + '</div>';
 }
 
+/** HUD face heights follow the on-map order: 30, 36, 40, 44, 48. */
+const HERO_HUD_H = {
+  'sprites/td/toddler-idle.png': 21,
+  'sprites/td/girl4.png': 26,
+  'sprites/td/girl8.png': 28,
+  'sprites/td/girl16.png': 31,
+  'sprites/td/girl32.png': 34,
+};
+
 function activeButton(state, face, act, label, mode, left, total, countdown) {
   const busy = mode === 'busy';
   const spent = mode === 'spent';
@@ -148,9 +157,10 @@ function activeButton(state, face, act, label, mode, left, total, countdown) {
   const cls = busy ? 'busy' : spent ? 'spent' : ready ? 'ready' : 'wait';
   const portion = busy ? Math.max(0, left / total) : 0;
   const text = busy && countdown ? String(Math.max(1, Math.ceil(left))) : (spent ? '用过' : label);
+  const hudH = HERO_HUD_H[face] || 28;
   return '<button class="skill ' + (act === 'rage' ? 'rage ' : '') + cls + '" data-act="' + act + '"' + (ready ? '' : ' disabled') + ' aria-label="' + label + '">' +
     (busy ? '<i class="ring" style="--p:' + portion.toFixed(3) + '"></i>' : '') +
-    '<img src="' + face + '" alt="">' +
+    '<img src="' + face + '" alt="" style="height:' + hudH + 'px">' +
     '<span>' + text + '</span></button>';
 }
 
