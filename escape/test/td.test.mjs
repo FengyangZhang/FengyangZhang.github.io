@@ -132,20 +132,30 @@ test('a boss hold is short and cannot be chained', () => {
   assert.ok(bear.stun > 0.3 && bear.stun < 0.45, String(bear.stun));
 });
 
-test('coin rewards are about 15 percent higher', () => {
+test('coin drops are 5 percent under the previous rewards', () => {
   assert.equal(LEVEL1.coins, 150);
   assert.equal(LEVEL2.coins, 150);
-  assert.equal(LEVEL1.enemies.crabSoft.coins, 10);
-  assert.equal(LEVEL1.enemies.soldier.coins, 7);
-  assert.equal(LEVEL1.enemies.soldierSoft.coins, 7);
-  assert.equal(LEVEL1.enemies.clownSoft.coins, 14);
-  assert.equal(LEVEL1.enemies.bear.coins, 21);
-  assert.equal(LEVEL2.enemies.runner.coins, 9);
-  assert.equal(LEVEL2.enemies.runnerSoft.coins, 9);
-  assert.equal(LEVEL2.enemies.line.coins, 9);
-  assert.equal(LEVEL2.enemies.lineSoft.coins, 9);
-  assert.equal(LEVEL2.enemies.hug.coins, 14);
-  assert.equal(LEVEL2.enemies.teach.coins, 21);
+  assert.equal(LEVEL1.enemies.crab.coins, 9);
+  assert.equal(LEVEL1.enemies.crabSoft.coins, 9);
+  assert.equal(LEVEL1.enemies.soldier.coins, 6);
+  assert.equal(LEVEL1.enemies.soldierSoft.coins, 6);
+  assert.equal(LEVEL1.enemies.clown.coins, 13);
+  assert.equal(LEVEL1.enemies.clownSoft.coins, 13);
+  assert.equal(LEVEL1.enemies.bear.coins, 20);
+  assert.equal(LEVEL2.enemies.runner.coins, 8);
+  assert.equal(LEVEL2.enemies.runnerSoft.coins, 8);
+  assert.equal(LEVEL2.enemies.line.coins, 8);
+  assert.equal(LEVEL2.enemies.lineSoft.coins, 8);
+  assert.equal(LEVEL2.enemies.hug.coins, 13);
+  assert.equal(LEVEL2.enemies.teach.coins, 20);
+  assert.equal(LEVEL3.enemies.robe.coins, 9);
+  assert.equal(LEVEL3.enemies.ghost.coins, 8);
+  assert.equal(LEVEL3.enemies.arch.coins, 20);
+  assert.equal(LEVEL4.enemies.cut.coins, 8);
+  assert.equal(LEVEL4.enemies.exam.coins, 20);
+  assert.equal(LEVEL5.enemies.blame.coins, 11);
+  assert.equal(LEVEL5.enemies.ticket.coins, 8);
+  assert.equal(LEVEL5.enemies.deadline.coins, 20);
 });
 
 test('level 1 has no active skill', () => {
@@ -531,6 +541,13 @@ test('level 3 is the magic castle', () => {
   assert.equal(LEVEL3.enemies.arch.boss, true);
   assert.equal(LEVEL3.enemies.arch.summon, 'ghost');
   assert.equal(LEVEL3.enemies.arch.summonCap, 2);
+  assert.equal(LEVEL3.enemies.ghost.hp, 96);
+  assert.equal(LEVEL3.enemies.ghostSoft.hp, 140);
+  const ghostCount = (wave) => wave.groups
+    .filter((group) => group.type === 'ghost' || group.type === 'ghostSoft')
+    .reduce((sum, group) => sum + group.count, 0);
+  assert.equal(ghostCount(LEVEL3.waves[2]), 9);
+  assert.equal(ghostCount(LEVEL3.waves[3]), 8);
   assert.equal(GROW.age8.fromAge, '四岁');
   assert.equal(GROW.age8.toAge, '八岁');
   assert.equal(GROW.age8.to, 'sprites/td/girl8.png');
@@ -714,6 +731,10 @@ test('level 4 is the high school', () => {
   assert.equal(LEVEL4.enemies.exam.name, '高考大魔王');
   assert.equal(LEVEL4.enemies.exam.summon, 'cut');
   assert.equal(LEVEL4.enemies.exam.summonCap, 2);
+  assert.equal(LEVEL4.enemies.cut.hp, 86);
+  assert.equal(LEVEL4.enemies.cutSoft.hp, 112);
+  assert.equal(LEVEL4.enemies.cut.speed, 100);
+  assert.equal(LEVEL4.enemies.cutSoft.speed, 136);
   assert.equal(LEVEL4.hero.damage, 13);
   assert.equal(GROW.age16.from, 'sprites/td/girl8.png');
   assert.equal(GROW.age16.to, 'sprites/td/girl16.png');
@@ -1016,7 +1037,7 @@ test('placing, upgrading, and skills emit their sounds', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v53/);
+  assert.match(sw, /xingzhu-escape-v54/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

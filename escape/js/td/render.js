@@ -210,6 +210,221 @@ function paintSprite(ctx, img, height) {
   return width;
 }
 
+/** Visual length of a girl attack. The shot still leaves at 0.18s, so damage timing stays put. */
+const GIRL_ACT = 0.72;
+const GIRL_WIND = 0.18;
+
+function clamp01(t) {
+  return Math.max(0, Math.min(1, t));
+}
+
+function smooth(t) {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
+
+function hump(t) {
+  return Math.sin(clamp01(t) * Math.PI);
+}
+
+/** Anticipation, strike, then recovery. Null when she is not attacking. */
+function girlPhase(hero) {
+  const len = hero.actLen || GIRL_ACT;
+  if (!(hero.act > 0) || !len) return null;
+  const u = 1 - hero.act / len;
+  const strike = GIRL_WIND / GIRL_ACT;
+  const hitEnd = strike + 0.36;
+  if (u < strike) return { name: 'wind', t: u / strike };
+  if (u < hitEnd) return { name: 'hit', t: (u - strike) / 0.36 };
+  return { name: 'back', t: (u - hitEnd) / (1 - hitEnd) };
+}
+
+/**
+ * Feet stay on the origin. +x is forward after the facing flip.
+ * Each age has its own anticipation, strike, and recovery.
+ */
+function girlPose(sprite, phase) {
+  const still = { x: 0, y: 0, rot: 0, sx: 1, sy: 1 };
+  if (!phase) return still;
+  const e = smooth(phase.t);
+  const h = hump(phase.t);
+  const back = 1 - e;
+  if (sprite === 'girl4') {
+    if (phase.name === 'wind') return { x: -2 * e, y: -6 * h, rot: -0.5 * e, sx: 1.05, sy: 0.94 };
+    if (phase.name === 'hit') return { x: 8 * h, y: -4 * h, rot: -0.5 + 1.05 * e, sx: 0.94, sy: 1.08 };
+    return { x: 2 * back, y: -3 * h, rot: 0.55 * back, sx: 1, sy: 1 };
+  }
+  if (sprite === 'girl8') {
+    if (phase.name === 'wind') return { x: -5 * e, y: 2 * e, rot: -0.7 * e, sx: 1.1, sy: 0.86 };
+    if (phase.name === 'hit') return { x: 6 * e, y: -9 * h, rot: -0.7 + 1.65 * e, sx: 0.9, sy: 1.16 };
+    return { x: 4 * back, y: -2 * back, rot: 0.95 * back, sx: 1, sy: 1 };
+  }
+  if (sprite === 'girl16') {
+    if (phase.name === 'wind') return { x: -3 * e, y: 1 * e, rot: -0.45 * e, sx: 1.12, sy: 0.88 };
+    if (phase.name === 'hit') return { x: 10 * h, y: -3 * h, rot: -0.45 + 1.7 * e, sx: 0.92 + 0.1 * h, sy: 1.1 };
+    return { x: 3 * back, y: 0, rot: 1.25 * back, sx: 1, sy: 1 };
+  }
+  if (sprite === 'girl32') {
+    if (phase.name === 'wind') return { x: -2 * e, y: -5 * e, rot: -0.28 * e, sx: 1.04, sy: 1.04 };
+    if (phase.name === 'hit') return { x: 11 * e, y: -7 * h, rot: -0.28 + 0.95 * e, sx: 1.02, sy: 1.06 };
+    return { x: 8 * back, y: -3 * back, rot: 0.67 * back, sx: 1, sy: 1 };
+  }
+  if (phase.name === 'wind') return { x: -3 * e, y: 3 * e, rot: -0.22 * e, sx: 1 + 0.14 * e, sy: 1 - 0.16 * e };
+  if (phase.name === 'hit') return { x: 8 * h, y: -12 * h, rot: 0.32 * h, sx: 1 - 0.1 * h, sy: 1 + 0.18 * h };
+  return { x: 2 * back, y: -4 * h, rot: 0.1 * back, sx: 1.04, sy: 0.96 };
+}
+
+function traceWhoosh(ctx, sprite, phase) {
+  if (!phase || phase.name !== 'hit') return;
+  const a = 0.35 + 0.45 * hump(phase.t);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (sprite === 'girl4') {
+    ctx.strokeStyle = 'rgba(255, 214, 120, ' + a + ')';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(2, -18, 12, -2.4, -0.4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4, -14, 7, -2.2, -0.5);
+    ctx.stroke();
+  } else if (sprite === 'girl8') {
+    ctx.strokeStyle = 'rgba(255, 236, 170, ' + a + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -22, 16, -2.6, 0.4);
+    ctx.stroke();
+  } else if (sprite === 'girl16') {
+    ctx.strokeStyle = 'rgba(255, 246, 220, ' + (a * 0.85) + ')';
+    ctx.lineWidth = 2;
+    for (const dy of [-28, -18, -10]) {
+      ctx.beginPath();
+      ctx.moveTo(-6, dy);
+      ctx.lineTo(10 + phase.t * 8, dy - 2);
+      ctx.stroke();
+    }
+  } else if (sprite === 'girl32') {
+    ctx.strokeStyle = 'rgba(255, 228, 186, ' + a + ')';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -26);
+    ctx.quadraticCurveTo(14, -18, 8, -6);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 246, 220, ' + (a * 0.7) + ')';
+    ctx.beginPath();
+    ctx.moveTo(-1, -22);
+    ctx.quadraticCurveTo(16, -14, 6, -4);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(255, 220, 150, ' + (a * 0.8) + ')';
+    ctx.beginPath();
+    ctx.ellipse(-2, -2, 5, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function paintAttackingGirl(ctx, img, dh, sprite, hero) {
+  const phase = girlPhase(hero);
+  const pose = girlPose(sprite, phase);
+  if (sprite === 'girl16' && phase && phase.name === 'hit') {
+    for (const trail of [0.55, 0.28]) {
+      ctx.save();
+      ctx.globalAlpha = 0.22 * (1 - phase.t * 0.4);
+      ctx.translate(pose.x - 6 * trail, pose.y);
+      ctx.rotate(pose.rot - 0.35 * trail);
+      ctx.scale(pose.sx, pose.sy);
+      paintSprite(ctx, img, dh);
+      ctx.restore();
+    }
+  }
+  ctx.save();
+  ctx.translate(pose.x, pose.y);
+  ctx.rotate(pose.rot);
+  ctx.scale(pose.sx, pose.sy);
+  paintSprite(ctx, img, dh);
+  ctx.restore();
+  traceWhoosh(ctx, sprite, phase);
+  return Math.abs(pose.y);
+}
+
+function drawGirlProjectile(ctx, shot, sy) {
+  const style = shot.flourish;
+  const dx = shot.x - shot.ox;
+  const dy = sy - shot.oy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(shot.x, sy);
+  if (style === 'girl4') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = '#ffe08a';
+    ctx.beginPath();
+    ctx.ellipse(-3, -2, 3.2, 2.2, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(3, 2, 3.2, 2.2, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d0';
+    ctx.beginPath();
+    ctx.ellipse(-3.4, -2.4, 1.2, 0.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(2.6, 1.6, 1.2, 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 'girl8') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.strokeStyle = 'rgba(255, 236, 180, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-16, 2);
+    ctx.quadraticCurveTo(-8, -4, 0, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#fff1c2';
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 4.5, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e7a23a';
+    ctx.beginPath();
+    ctx.ellipse(3.2, 0, 2, 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 'girl16') {
+    for (const step of [14, 8, 0]) {
+      ctx.globalAlpha = step === 0 ? 1 : 0.35;
+      ctx.fillStyle = step === 0 ? '#fff6d8' : '#ffe2a8';
+      ctx.beginPath();
+      ctx.ellipse(-ux * step, -uy * step, 4.2 - step * 0.12, 2.2, Math.atan2(uy, ux), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (style === 'girl32') {
+    ctx.strokeStyle = 'rgba(255, 228, 190, 0.95)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-ux * 16 - uy * 3, -uy * 16 + ux * 3);
+    ctx.quadraticCurveTo(-ux * 6, -uy * 6, ux * 4, uy * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fff8ea';
+    ctx.beginPath();
+    ctx.ellipse(ux * 3, uy * 1, 2.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const squash = 1 + 0.18 * Math.sin((shot.flown || 0) * 0.35);
+    ctx.rotate(0.3);
+    ctx.scale(squash, 1 / squash);
+    ctx.fillStyle = '#f0b429';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe7a8';
+    ctx.beginPath();
+    ctx.ellipse(-1.2, -1, 2, 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawHero(ctx, state, level, showRange) {
   const sheet = sheets[level.heroSprite || 'hero'];
   const hero = state.hero;
@@ -257,35 +472,27 @@ function drawHero(ctx, state, level, showRange) {
     ctx.restore();
   }
   if (!ready(sheet)) return;
+  const portrait = level.heroSingle || sheet.naturalWidth < 28 || sheet.naturalHeight < 60;
+  if (portrait) {
+    const dh = HERO_H[level.heroSprite] || HERO_H.toddler;
+    const dw = spriteWidth(sheet, dh);
+    const phase = girlPhase(hero);
+    const airborne = phase && phase.name === 'hit' ? 0.72 : 1;
+    const bob = phase ? 0 : hero.dest ? Math.sin(state.time * 12) * 1 : 0;
+    groundShadow(ctx, hero.x, hero.y + 1, dw * airborne);
+    ctx.save();
+    ctx.translate(hero.x, hero.y + 1 - bob);
+    if (hero.facing === 'left') ctx.scale(-1, 1);
+    paintAttackingGirl(ctx, sheet, dh, level.heroSprite || 'toddler', hero);
+    ctx.restore();
+    return;
+  }
   let lean = 0;
   if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
   else if (hero.toss > 0) lean = hero.facing === 'left' ? -7 : 7;
-  if (level.heroSingle) {
-    const dh = HERO_H[level.heroSprite] || 40;
-    const dw = spriteWidth(sheet, dh);
-    const bob = hero.dest ? Math.sin(state.time * 12) * 1 : 0;
-    groundShadow(ctx, hero.x, hero.y + 1, dw);
-    ctx.save();
-    ctx.translate(hero.x + lean, hero.y + 1 - bob);
-    if (hero.facing === 'left') ctx.scale(-1, 1);
-    paintSprite(ctx, sheet, dh);
-    ctx.restore();
-    return;
-  }
-  // Nursery walk sheets are 4×4. A single painted portrait (age 2) is drawn whole.
+  // Nursery walk sheets are 4×4.
   const frameW = 14;
   const frameH = 30;
-  if (sheet.naturalWidth < frameW * 2 || sheet.naturalHeight < frameH * 2) {
-    const dh = HERO_H[level.heroSprite] || HERO_H.toddler;
-    const dw = spriteWidth(sheet, dh);
-    groundShadow(ctx, hero.x, hero.y + 1, dw);
-    ctx.save();
-    ctx.translate(hero.x + lean, hero.y + 1);
-    if (hero.facing === 'left') ctx.scale(-1, 1);
-    paintSprite(ctx, sheet, dh);
-    ctx.restore();
-    return;
-  }
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
   groundShadow(ctx, hero.x, hero.y + 1, frameW);
@@ -406,7 +613,9 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
       : 0;
     const sy = shot.y - hop;
-    if (shot.kind === 'bolt' || shot.kind === 'owl') {
+    if (shot.flourish) {
+      drawGirlProjectile(ctx, shot, sy);
+    } else if (shot.kind === 'bolt' || shot.kind === 'owl') {
       ctx.fillStyle = shot.kind === 'owl' ? '#c4843a' : '#f2d15a';
       ctx.fillRect(shot.x - 2, sy - 2, 4, 4);
       ctx.fillStyle = shot.kind === 'owl' ? '#fff6e0' : '#fff8c8';
@@ -446,7 +655,25 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   }
 
   for (const fx of state.fx) {
-    if (fx.kind === 'roar') {
+    if (fx.kind === 'swing' || fx.kind === 'impact') {
+      const span = fx.kind === 'swing' ? 0.26 : 0.32;
+      const k = 1 - fx.life / span;
+      const alpha = Math.max(0, 1 - k);
+      ctx.save();
+      ctx.translate(fx.x, fx.y);
+      ctx.scale(fx.dir || 1, 1);
+      ctx.strokeStyle = 'rgba(255, 236, 190, ' + (0.85 * alpha).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6 + k * (fx.kind === 'impact' ? 16 : 10), -2.2, 0.6);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 246, 210, ' + (0.9 * alpha).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(8 * k, -4 * k, 1.6, 0, Math.PI * 2);
+      ctx.arc(-6 * k, 3 * k, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (fx.kind === 'roar') {
       ctx.strokeStyle = 'rgba(190, 230, 90, 0.9)';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -742,6 +969,53 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
   hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
+}
+
+/** Five ages, three beats, on a dark ground. Used by the pose contact sheet. */
+export function drawAttackBoard(ctx, view) {
+  const dpr = view.dpr || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#3e3832';
+  ctx.fillRect(0, 0, view.w, view.h);
+  const ages = [
+    ['toddler', '两岁', 30],
+    ['girl4', '四岁', 36],
+    ['girl8', '八岁', 40],
+    ['girl16', '十六岁', 44],
+    ['girl32', '三十二岁', 48],
+  ];
+  const beats = [
+    ['蓄力', 0.576],
+    ['出手', 0.32],
+    ['收回', 0.14],
+  ];
+  const gutter = 56;
+  const colW = (view.w - gutter) / ages.length;
+  const rowH = (view.h - 36) / beats.length;
+  ctx.fillStyle = '#ece2d6';
+  ctx.font = '15px "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif';
+  ctx.textAlign = 'center';
+  ages.forEach((age, col) => {
+    ctx.fillText(age[1], gutter + colW * col + colW / 2, 22);
+  });
+  beats.forEach((beat, row) => {
+    ctx.fillStyle = '#cbbba8';
+    ctx.font = '13px "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(beat[0], 8, 36 + row * rowH + 18);
+    ages.forEach((age, col) => {
+      const img = sheets[age[0]];
+      if (!ready(img)) return;
+      const footX = gutter + colW * col + colW / 2;
+      const footY = 36 + row * rowH + rowH - 16;
+      const hero = { act: beat[1], actLen: 0.72, facing: 'right', dest: null };
+      ctx.save();
+      ctx.translate(footX, footY);
+      ctx.scale(2.4, 2.4);
+      paintAttackingGirl(ctx, img, age[2], age[0], hero);
+      ctx.restore();
+    });
+  });
 }
 
 export function fitMap(viewW, viewH, level, top, bottom) {

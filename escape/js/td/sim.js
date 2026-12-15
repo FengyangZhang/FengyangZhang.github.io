@@ -253,6 +253,8 @@ export function createMatch(level, opts = {}) {
       cool: 0,
       wind: 0,
       toss: 0,
+      act: 0,
+      actLen: 0.72,
     },
     towers: [],
     enemies: [],
@@ -361,6 +363,7 @@ export function retryWave(state) {
   state.hero.path = null;
   state.hero.cool = 0;
   state.hero.wind = 0;
+  state.hero.act = 0;
   state.enemies = [];
   state.shots = [];
   state.drops = [];
@@ -606,7 +609,7 @@ function collectDrops(state, level) {
   state.drops = drops;
 }
 
-function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1) {
+function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1, flourish = '') {
   const at = enemyPos(level, target);
   state.shots.push({
     x,
@@ -619,6 +622,7 @@ function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1)
     stun,
     kind,
     pierce,
+    flourish,
     life: 1.6,
     span: Math.max(36, hypot(x, y, at.x, at.y)),
     flown: 0,
@@ -627,6 +631,10 @@ function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1)
 
 function pierceHit(state, level, shot, target) {
   hurt(state, level, target, shot.damage, shot.stun);
+  if (shot.flourish) {
+    const at = enemyPos(level, target);
+    pushFx(state, { kind: 'impact', style: shot.flourish, x: at.x, y: at.y - 16, life: 0.32, dir: 1 });
+  }
   const extra = (shot.pierce || 1) - 1;
   if (extra <= 0) return;
   const near = state.enemies
@@ -829,6 +837,7 @@ export function step(state, level, dt) {
   const haste = raging ? 3 : 1;
   const heroDamage = raging ? Math.round(level.hero.damage * 1.5) : level.hero.damage;
   hero.cool -= dt * haste;
+  if (hero.act > 0) hero.act = Math.max(0, hero.act - dt * haste);
   if (hero.wind > 0 && hero.cool <= 0) {
     hero.wind -= dt * haste;
     if (hero.wind <= 0) {
@@ -846,12 +855,22 @@ export function step(state, level, dt) {
           heroDamage,
           0,
           index === 0 ? 'block' : 'spark',
+          1,
+          level.heroSprite || 'toddler',
         );
       });
       if (targets.length) {
         hero.wind = 0;
         hero.toss = 0.16;
         hero.cool = level.hero.cooldown;
+        pushFx(state, {
+          kind: 'swing',
+          style: level.heroSprite || 'toddler',
+          x: hero.x,
+          y: hero.y - 18,
+          life: 0.26,
+          dir: hero.facing === 'left' ? -1 : 1,
+        });
         state.events.push({ type: 'shot' });
       }
     }
@@ -860,6 +879,8 @@ export function step(state, level, dt) {
     if (target) {
       hero.wind = 0.18;
       hero.aim = target.id;
+      hero.act = 0.72;
+      hero.actLen = 0.72;
     }
   }
   if (state.rage === 'busy') {

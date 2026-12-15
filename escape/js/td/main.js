@@ -14,7 +14,7 @@ function litAtStart(progress, level) {
 }
 import { pointAlong } from './layout.js';
 import { grantCandle, loadProgress, saveProgress } from './progress.js';
-import { drawWorld, fitMap, loadArt, screenToMap } from './render.js';
+import { drawAttackBoard, drawWorld, fitMap, loadArt, screenToMap } from './render.js';
 import {
   createMatch,
   dismissIntro,
@@ -369,7 +369,9 @@ function frame(now) {
   if (level) mapView = fitMap(view.w, view.h, level, fitTop, fitBottom);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  if (screen === 'play' && level && state) {
+  if (params.get('preview') === 'poses') {
+    drawAttackBoard(ctx, { w: view.w, h: view.h, dpr: view.dpr });
+  } else if (screen === 'play' && level && state) {
     drawWorld(ctx, { ...mapView, w: view.w, h: view.h, dpr: view.dpr }, level, state, selected, armed);
   }
   else {
@@ -399,6 +401,7 @@ if (params.has('dev')) {
   window.__game = {
     get state() { return state; },
     get level() { return level; },
+    get view() { return mapView; },
     progress,
     audio,
     beginLevel,
@@ -407,6 +410,7 @@ if (params.has('dev')) {
     place(slotId, helperId) { return placeTower(state, level, slotId, helperId); },
     start() { return startWave(state, level); },
     move(x, y) { moveHero(state, level, x, y); },
+    pointAlong,
     select(id) { selected = id; refresh(); },
     setScreen(next) { screen = next; refresh(); },
     CAMPAIGN,
