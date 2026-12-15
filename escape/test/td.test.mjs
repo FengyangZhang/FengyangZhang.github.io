@@ -976,30 +976,24 @@ function pngSize(rel) {
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
 }
 
-test('characters share one pixel scale', () => {
-  const girl = pngSize('sprites/td/girl32.png');
-  assert.ok(girl.h >= 40 && girl.h <= 52);
-  assert.ok(girl.w >= 16 && girl.w <= 28);
-  const g4 = pngSize('sprites/td/girl4.png');
-  const g8 = pngSize('sprites/td/girl8.png');
-  const g16 = pngSize('sprites/td/girl16.png');
-  for (const [name, size] of [['girl4.png', g4], ['girl8.png', g8], ['girl16.png', g16]]) {
-    assert.ok(size.h >= 36 && size.h <= 48, name);
-  }
-  assert.ok(g4.h < g8.h && g8.h < g16.h && g16.h < girl.h);
-  const idle = pngSize('sprites/td/toddler-idle.png');
-  const walk = pngSize('sprites/td/toddler-walk.png');
-  assert.ok(idle.h < g4.h);
-  assert.equal(walk.w, 56);
-  assert.equal(walk.h, 120);
-  for (const name of ['cowboy.png', 'hubby.png', 'mom.png', 'dora.png', 'pal.png']) {
+test('characters keep detailed sources and grow on screen', () => {
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  const hero = render.match(/const HERO_H = \{([^}]+)\}/);
+  assert.ok(hero, 'hero draw heights');
+  const heights = [...hero[1].matchAll(/(\w+):\s*(\d+)/g)].map((item) => [item[1], Number(item[2])]);
+  const byName = Object.fromEntries(heights);
+  assert.deepEqual(heights.map((item) => item[1]), [30, 36, 40, 44, 48]);
+  assert.ok(byName.toddler < byName.girl4 && byName.girl4 < byName.girl8 && byName.girl8 < byName.girl16 && byName.girl16 < byName.girl32);
+  for (const name of ['toddler-idle.png', 'girl4.png', 'girl8.png', 'girl16.png', 'girl32.png', 'hubby.png', 'dad.png', 'mom.png']) {
     const size = pngSize('sprites/td/' + name);
-    assert.ok(size.h <= 36 && size.h >= 28, name);
+    assert.ok(size.h >= 120, name + ' stays high resolution, got ' + size.h);
   }
+  assert.match(render, /imageSmoothingEnabled = true/);
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  assert.match(main, /Math\.min\(3, window\.devicePixelRatio/);
   const bear = pngSize('sprites/td/bear.png');
   const crab = pngSize('sprites/td/crab.png');
   assert.ok(bear.h > crab.h);
-  assert.ok(bear.w <= 48);
 });
 
 test('placing, upgrading, and skills emit their sounds', () => {
@@ -1022,14 +1016,14 @@ test('placing, upgrading, and skills emit their sounds', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v48/);
+  assert.match(sw, /xingzhu-escape-v49/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
   const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
   assert.doesNotMatch(render, /slow < 0\.95[\s\S]{0,120}height \* 0\.7/);
   assert.match(sw, /toddler-idle\.png/);
-  assert.match(sw, /toddler-walk\.png/);
+  assert.doesNotMatch(sw, /toddler-walk\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',

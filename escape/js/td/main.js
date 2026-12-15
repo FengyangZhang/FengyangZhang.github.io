@@ -59,7 +59,8 @@ let mapView = { scale: 1, ox: 0, oy: 0 };
 function resize() {
   view.w = window.innerWidth;
   view.h = window.innerHeight;
-  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  // iPhone retina is 3. Capping at 2 threw away the painted sprite detail.
+  view.dpr = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = Math.floor(view.w * view.dpr);
   canvas.height = Math.floor(view.h * view.dpr);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);

@@ -336,14 +336,25 @@ function overlay(model, state) {
   return '';
 }
 
+/** Display heights for the ×2 card. Same order as the map: 30, 36, 40, 44, 48. */
+const GROW_H = {
+  'sprites/td/toddler-idle.png': 120,
+  'sprites/td/girl4.png': 144,
+  'sprites/td/girl8.png': 160,
+  'sprites/td/girl16.png': 176,
+  'sprites/td/girl32.png': 192,
+};
+
 function growView(model) {
   const spec = model.grow || GROW.age4;
+  const fromH = GROW_H[spec.from] || 144;
+  const toH = GROW_H[spec.to] || 160;
   return (
     '<button class="grow" data-act="skip-grow">' +
       '<b class="grow-x">×2</b>' +
       '<div class="grow-stage">' +
-        '<img class="grow-from" src="' + spec.from + '" alt="">' +
-        '<img class="grow-to" src="' + spec.to + '" alt="">' +
+        '<img class="grow-from" style="--h:' + fromH + 'px" src="' + spec.from + '" alt="">' +
+        '<img class="grow-to" style="--h:' + toH + 'px" src="' + spec.to + '" alt="">' +
       '</div>' +
       '<p>' + esc(spec.fromAge) + ' → ' + esc(spec.toAge) + '</p>' +
       '<span>点一下跳过</span>' +
