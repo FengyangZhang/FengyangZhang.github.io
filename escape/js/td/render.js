@@ -48,8 +48,6 @@ export function loadArt() {
     map4: 'sprites/td/map4.png',
     girl16: 'sprites/td/girl16.png',
     pal: 'sprites/td/pal.png',
-    ace: 'sprites/td/ace.png',
-    ball: 'sprites/td/ball.png',
     bestie: 'sprites/td/bestie.png',
     mom: 'sprites/td/mom.png',
     dad: 'sprites/td/dad.png',
@@ -224,12 +222,12 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   if (ready(mapImg)) ctx.drawImage(mapImg, 0, 0, level.mapW, level.mapH);
   if (level.id === 'age16') {
     ctx.fillStyle = '#143028';
-    ctx.fillRect(118, 196, 54, 30);
+    ctx.fillRect(28, 146, 46, 18);
     ctx.fillStyle = '#d7f3e4';
-    ctx.font = '10px Fusion Pixel, sans-serif';
+    ctx.font = '8px Fusion Pixel, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('高考', 122, 208);
-    ctx.fillText('倒计时', 122, 222);
+    ctx.fillText('高考', 31, 154);
+    ctx.fillText('倒计时', 31, 162);
   }
   else {
     ctx.fillStyle = '#c4a06a';

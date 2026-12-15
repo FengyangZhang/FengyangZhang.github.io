@@ -93,7 +93,7 @@ export function levelSkills(level) {
 export const SKILL_CARDS = {
   2: { name: '定身', text: '所有敌人定住3秒（每关一次）' },
   3: { name: '群体攻击', text: '小女孩每次同时攻击两个敌人' },
-  4: { name: '狂暴', text: '5秒内小女孩攻速翻倍（每关一次）' },
+  4: { name: '狂暴', text: '5秒内攻速变3倍、伤害提高（每关一次）' },
 };
 
 function unlockCard(level) {
@@ -778,7 +778,9 @@ export function step(state, level, dt) {
   }
 
   const hero = state.hero;
-  const haste = state.rage === 'busy' ? 2 : 1;
+  const raging = state.rage === 'busy';
+  const haste = raging ? 3 : 1;
+  const heroDamage = raging ? Math.round(level.hero.damage * 1.5) : level.hero.damage;
   hero.cool -= dt * haste;
   if (hero.wind > 0 && hero.cool <= 0) {
     hero.wind -= dt * haste;
@@ -794,7 +796,7 @@ export function step(state, level, dt) {
           hero.y - dy,
           target,
           level.hero.shotSpeed,
-          level.hero.damage,
+          heroDamage,
           0,
           index === 0 ? 'block' : 'spark',
         );

@@ -33,8 +33,6 @@ function portrait(who) {
     '坩埚': 'sprites/td/pot.png',
     '时间沙漏': 'sprites/td/glass.png',
     '好朋友': 'sprites/td/pal.png',
-    '学霸': 'sprites/td/ace.png',
-    '篮球队员': 'sprites/td/ball.png',
     '闺蜜': 'sprites/td/bestie.png',
     '妈妈': 'sprites/td/mom.png',
     '爸爸': 'sprites/td/dad.png',

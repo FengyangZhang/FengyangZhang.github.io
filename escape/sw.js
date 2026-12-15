@@ -1,5 +1,5 @@
 /* Offline cache for /escape/ only. Bump CACHE when assets change. */
-const CACHE = 'xingzhu-escape-v41';
+const CACHE = 'xingzhu-escape-v42';
 
 const ASSETS = [
   './',
@@ -53,8 +53,6 @@ const ASSETS = [
   './sprites/td/map4.png',
   './sprites/td/girl16.png',
   './sprites/td/pal.png',
-  './sprites/td/ace.png',
-  './sprites/td/ball.png',
   './sprites/td/bestie.png',
   './sprites/td/mom.png',
   './sprites/td/dad.png',

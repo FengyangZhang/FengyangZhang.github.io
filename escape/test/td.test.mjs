@@ -602,7 +602,7 @@ test('group attack hits two enemies from level 3', () => {
   assert.equal(earlier.length, 1);
 });
 
-test('berserk unlocks at level 4 and doubles attack speed once', () => {
+test('berserk triples attack speed and raises damage once', () => {
   const level4 = { ...LEVEL3, id: 'age16', age: 16 };
   assert.equal(levelNumber(level4), 4);
   assert.equal(levelSkills(level4).berserk, true);
@@ -611,7 +611,7 @@ test('berserk unlocks at level 4 and doubles attack speed once', () => {
   const opened = createMatch(level4, { intro: false, quiet: true });
   assert.equal(opened.rage, 'ready');
   assert.equal(opened.unlock.name, '狂暴');
-  assert.equal(opened.unlock.text, '5秒内小女孩攻速翻倍（每关一次）');
+  assert.equal(opened.unlock.text, '5秒内攻速变3倍、伤害提高（每关一次）');
 
   function hits(rage) {
     const state = createMatch(level4, { intro: false, quiet: true });
@@ -629,8 +629,8 @@ test('berserk unlocks at level 4 and doubles attack speed once', () => {
   const fast = hits(true);
   assert.equal(fast.rage, 'spent');
   assert.equal(fast.again, false);
-  assert.ok(fast.lost > plain.lost * 1.6, fast.lost + ' vs ' + plain.lost);
-  assert.ok(fast.lost < plain.lost * 2.4, fast.lost + ' vs ' + plain.lost);
+  assert.ok(fast.lost > plain.lost * 3.2, fast.lost + ' vs ' + plain.lost);
+  assert.ok(fast.lost < plain.lost * 5.2, fast.lost + ' vs ' + plain.lost);
 
   const state = createMatch(level4, { intro: false, quiet: true });
   assert.equal(startWave(state, level4), true);
@@ -703,9 +703,10 @@ test('level 4 is the high school', () => {
   assert.equal(LEVEL4.place, '高中校园');
   assert.equal(LEVEL4.age, 16);
   assert.equal(levelNumber(LEVEL4), 4);
-  assert.equal(LEVEL4.helpers.length, 6);
-  assert.deepEqual(LEVEL4.helpers.map((help) => help.id), ['pal', 'ace', 'ball', 'bestie', 'mom', 'dad']);
-  assert.equal(LEVEL4.helpers.find((help) => help.id === 'bestie').blurb, '拉着路过的人聊天，让他们走慢');
+  assert.equal(LEVEL4.helpers.length, 4);
+  assert.deepEqual(LEVEL4.helpers.map((help) => help.id), ['pal', 'bestie', 'mom', 'dad']);
+  assert.equal(LEVEL4.helpers.find((help) => help.id === 'bestie').reveal, true);
+  assert.equal(LEVEL4.helpers.find((help) => help.id === 'bestie').blurb, '拉着路过的人聊天，让他们走慢，还能套出伪装');
   assert.equal(LEVEL4.waves.length, 4);
   assert.equal(LEVEL4.waves[3].boss, true);
   assert.equal(countTurns(WAYPOINTS4), 11);
@@ -723,8 +724,8 @@ test('level 4 is the high school', () => {
   assert.equal(levelSkills(LEVEL4).group, true);
   assert.equal(levelSkills(LEVEL4).berserk, true);
   assert.equal(state.unlock.name, '狂暴');
-  assert.equal(state.unlock.text, '5秒内小女孩攻速翻倍（每关一次）');
-  for (const name of ['map4', 'girl16', 'pal', 'ace', 'ball', 'bestie', 'mom', 'dad', 'bully', 'student', 'thief', 'cut', 'exam']) {
+  assert.equal(state.unlock.text, '5秒内攻速变3倍、伤害提高（每关一次）');
+  for (const name of ['map4', 'girl16', 'pal', 'bestie', 'mom', 'dad', 'bully', 'student', 'thief', 'cut', 'exam']) {
     assert.equal(fs.existsSync(path.join(root, 'sprites/td', name + '.png')), true, name);
   }
 });
@@ -746,10 +747,11 @@ test('the top student reveals a disguised thief', () => {
   assert.equal(state.enemies[0].revealed, false);
   assert.equal(state.shots.length, 0);
   assert.equal(state.enemies[0].hp, 118);
-  const slot = LEVEL4.slots.find((item) => Math.hypot(item.x - at.x, item.y - at.y) < 118);
+  const reach = LEVEL4.helpers.find((help) => help.id === 'bestie').range;
+  const slot = LEVEL4.slots.find((item) => Math.hypot(item.x - at.x, item.y - at.y) <= reach);
   assert.ok(slot, 'a slot near the thief');
   state.coins = 200;
-  assert.equal(placeTower(state, LEVEL4, slot.id, 'ace'), true);
+  assert.equal(placeTower(state, LEVEL4, slot.id, 'bestie'), true);
   step(state, LEVEL4, 0.05);
   assert.equal(state.enemies[0].revealed, true);
   assert.equal(state.enemies[0].look, 'thief');
@@ -771,7 +773,7 @@ test('a friend speeds nearby helpers and not himself', () => {
   }
   assert.ok(home && near);
   assert.equal(placeTower(state, LEVEL4, home.id, 'pal'), true);
-  assert.equal(placeTower(state, LEVEL4, near.id, 'ball'), true);
+  assert.equal(placeTower(state, LEVEL4, near.id, 'mom'), true);
   assert.equal(towerHaste(state, LEVEL4, near), 1.25);
   assert.equal(towerHaste(state, LEVEL4, home), 1);
   state.towers[0].rank = 1;
@@ -779,7 +781,7 @@ test('a friend speeds nearby helpers and not himself', () => {
 });
 
 test('a plain handful of helpers clears level 4', () => {
-  const plan = [['c', 'ace'], ['l', 'ball'], ['k', 'pal'], ['p', 'bestie'], ['u', 'mom'], ['j', 'dad']];
+  const plan = [['c', 'bestie'], ['k', 'pal'], ['l', 'dad'], ['p', 'mom']];
   const state = createMatch(LEVEL4, { intro: false, quiet: true });
   let guard = 0;
   while (state.phase !== 'won' && state.phase !== 'lost' && guard < 22000) {
@@ -798,7 +800,7 @@ test('a plain handful of helpers clears level 4', () => {
     guard += 1;
   }
   assert.equal(state.phase, 'won', 'wave ' + state.wave);
-  assert.ok(state.towers.length >= 5 && state.towers.length <= 6, 'towers ' + state.towers.length);
+  assert.equal(state.towers.length, 4, 'towers ' + state.towers.length);
 });
 
 test('the exam boss summons at most two line-cutters', () => {
@@ -831,7 +833,7 @@ test('the exam boss summons at most two line-cutters', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v41/);
+  assert.match(sw, /xingzhu-escape-v42/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
