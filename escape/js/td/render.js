@@ -154,6 +154,20 @@ function drawHero(ctx, state, level, showRange) {
     ctx.setLineDash([]);
   }
   ctx.restore();
+  if (state.rage === 'busy') {
+    const pulse = 0.55 + 0.45 * Math.sin(state.time * 10);
+    const dh = tile * (level.heroSingle ? 2.4 : 2.2);
+    ctx.save();
+    ctx.translate(hero.x, hero.y - dh * 0.42);
+    ctx.fillStyle = 'rgba(255, 186, 64, ' + (0.16 + 0.12 * pulse).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(255, 140, 32, ' + (0.7 + 0.3 * pulse).toFixed(3) + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, tile * 0.9, dh * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   if (!ready(sheet)) return;
   let lean = 0;
   if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
@@ -264,7 +278,7 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   for (const actor of actors) actor.draw();
 
   for (const shot of state.shots) {
-    const hop = shot.kind === 'block' || shot.kind === 'pierce'
+    const hop = shot.kind === 'block' || shot.kind === 'pierce' || shot.kind === 'spark'
       ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
       : 0;
     const sy = shot.y - hop;
@@ -285,6 +299,14 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.beginPath();
       ctx.ellipse(shot.x, sy, 7, 4, state.time * 6, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (shot.kind === 'spark') {
+      ctx.fillStyle = '#6b3a8c';
+      ctx.fillRect(shot.x - 3, sy - 3, 6, 6);
+      ctx.fillStyle = '#ffe14a';
+      ctx.fillRect(shot.x - 1, sy - 1, 2, 2);
+      ctx.fillRect(shot.x - 5, sy, 2, 2);
+      ctx.fillRect(shot.x + 3, sy, 2, 2);
+      ctx.fillRect(shot.x, sy - 5, 2, 2);
     } else if (shot.kind === 'block' || shot.kind === 'pierce') {
       const bricks = shot.kind === 'pierce' ? [[-6, -2, '#e23b3b'], [2, 2, '#f5c20e'], [-1, -8, '#3a7bd5']] : [[-5, -5, '#f5c20e']];
       for (const [ox, oy, color] of bricks) {

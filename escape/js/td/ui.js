@@ -2,6 +2,7 @@
 
 import { CANDLE_TOTAL } from './progress.js';
 import { CAMPAIGN, GROW } from './levels.js';
+import { levelSkills } from './sim.js';
 
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (ch) => (
@@ -72,6 +73,8 @@ export function createUI(root) {
       enemyTip: model.state?.enemyTip?.type || '',
       guide: model.state?.guide ? 1 : 0,
       skill: (model.state?.skill || '') + ':' + Math.ceil((model.state?.skillLeft || 0) * 10),
+      rage: (model.state?.rage || '') + ':' + Math.ceil((model.state?.rageLeft || 0) * 10),
+      unlock: model.state?.unlock ? model.state.unlock.name + Math.ceil(model.state.unlock.life) : '',
     });
     if (next === key) return;
     key = next;
@@ -86,25 +89,46 @@ function view(model) {
   if (model.screen === 'grow') return growView(model);
   const state = model.state;
   const level = model.level;
-  return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + skillButton(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state);
+  return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state);
 }
 
-function skillButton(level, state) {
-  if (!state || state.phase === 'intro' || state.phase === 'won' || state.phase === 'lost') return '';
+function heroFace(level) {
   const faces = {
     girl4: 'sprites/td/girl4.png',
     girl8: 'sprites/td/girl8.png',
   };
-  const face = faces[level.heroSprite] || 'sprites/td/toddler-idle.png';
-  const busy = state.skill === 'busy';
-  const spent = state.skill === 'spent';
-  const ready = state.skill === 'ready' && state.phase === 'wave';
+  return faces[level.heroSprite] || 'sprites/td/toddler-idle.png';
+}
+
+function skillButtons(level, state) {
+  if (!state || state.phase === 'intro' || state.phase === 'won' || state.phase === 'lost') return '';
+  const skills = levelSkills(level);
+  const face = heroFace(level);
+  const buttons = [];
+  if (skills.freeze) buttons.push(activeButton(state, face, 'skill', '定身', state.skill, state.skillLeft, 3));
+  if (skills.berserk) buttons.push(activeButton(state, face, 'rage', '狂暴', state.rage, state.rageLeft, 5, true));
+  if (!buttons.length) return '';
+  return '<div class="skills">' + buttons.join('') + '</div>';
+}
+
+function activeButton(state, face, act, label, mode, left, total, countdown) {
+  const busy = mode === 'busy';
+  const spent = mode === 'spent';
+  const ready = mode === 'ready' && state.phase === 'wave';
   const cls = busy ? 'busy' : spent ? 'spent' : ready ? 'ready' : 'wait';
-  const portion = busy ? Math.max(0, state.skillLeft / 3) : 0;
-  return '<button class="skill ' + cls + '" data-act="skill"' + (ready ? '' : ' disabled') + ' aria-label="定身">' +
+  const portion = busy ? Math.max(0, left / total) : 0;
+  const text = busy && countdown ? String(Math.max(1, Math.ceil(left))) : (spent ? '用过' : label);
+  return '<button class="skill ' + (act === 'rage' ? 'rage ' : '') + cls + '" data-act="' + act + '"' + (ready ? '' : ' disabled') + ' aria-label="' + label + '">' +
     (busy ? '<i class="ring" style="--p:' + portion.toFixed(3) + '"></i>' : '') +
     '<img src="' + face + '" alt="">' +
-    '<span>' + (spent ? '用过' : '定身') + '</span></button>';
+    '<span>' + text + '</span></button>';
+}
+
+function unlockCard(state) {
+  const card = state?.unlock;
+  if (!card) return '';
+  return '<button class="unlock" data-act="dismiss-unlock">' +
+    '<b>获得新技能</b><strong>' + esc(card.name) + '</strong><p>' + esc(card.text) + '</p><span>点一下收起</span></button>';
 }
 
 function guide(state, level) {

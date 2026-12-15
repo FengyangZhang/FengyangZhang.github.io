@@ -133,11 +133,17 @@ html, body {
   text-align: center;
   max-width: calc(100% - 32px);
 }
-.skill {
+.skills {
   position: absolute;
   top: calc(96px + var(--safe-t));
   right: 8px;
   z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.skill {
+  position: relative;
   width: 64px;
   height: 64px;
   padding: 2px 2px 0;
@@ -166,6 +172,31 @@ html, body {
   filter: grayscale(1);
   background: #d9cbb8;
 }
+.skill.rage.busy { box-shadow: 0 0 0 3px #e07a20; }
+.skill.rage .ring {
+  background: conic-gradient(#e07a20 calc(var(--p) * 1turn), rgba(255, 255, 255, 0.2) 0);
+}
+.unlock {
+  pointer-events: auto;
+  position: absolute;
+  left: 16px;
+  right: 84px;
+  top: calc(108px + var(--safe-t));
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  text-align: left;
+  background: #fff6e4;
+  border: 3px solid #6b4228;
+  color: #3a2a1a;
+  font: inherit;
+}
+.unlock b { color: #8a5a32; font-size: 13px; }
+.unlock strong { font-size: 20px; }
+.unlock p { margin: 0; font-size: 14px; line-height: 1.35; }
+.unlock span { font-size: 12px; color: #8a5a32; }
 .skill .ring {
   position: absolute;
   inset: -4px;
