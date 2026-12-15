@@ -165,7 +165,8 @@ export function hurt(state, level, enemy, amount, stun = 0) {
   }
   if (taken > 0) {
     enemy.hp -= taken;
-    enemy.flash = 0.08;
+    enemy.flash = 0.12;
+    if (enemy.boss) state.shake = Math.max(state.shake, 0.16);
     const at = enemyPos(level, enemy);
     pushFx(state, { kind: 'num', x: at.x, y: at.y - 16, text: String(taken), life: 0.45 });
     if (blamed) pushFx(state, { kind: 'num', x: at.x, y: at.y - 28, text: '甩锅', life: 0.7 });
@@ -213,6 +214,10 @@ function spawnEnemy(state, level, type, dist) {
     meet: def.silence ? (def.meetIn ?? 5) : 0,
   };
   state.enemies.push(enemy);
+  if (def.boss) {
+    state.events.push({ type: 'boss' });
+    state.shake = Math.max(state.shake || 0, 0.28);
+  }
   if (!state.met[type]) {
     state.met[type] = true;
     if (!state.seenName[def.name]) {
@@ -323,7 +328,7 @@ export function useSkill(state) {
   state.skillLeft = SKILL_FREEZE;
   freezeField(state);
   pushFx(state, { kind: 'freeze', life: 0.45 });
-  state.events.push({ type: 'skill' });
+  state.events.push({ type: 'freeze' });
   return true;
 }
 
@@ -331,7 +336,7 @@ export function useRage(state) {
   if (!state || state.phase !== 'wave' || state.rage !== 'ready') return false;
   state.rage = 'busy';
   state.rageLeft = RAGE_TIME;
-  state.events.push({ type: 'skill' });
+  state.events.push({ type: 'rage' });
   return true;
 }
 
@@ -404,7 +409,8 @@ export function placeTower(state, level, slotId, helperId) {
   const help = level.helpers.find((item) => item.id === helperId);
   if (!help || state.coins < help.cost) return false;
   state.coins -= help.cost;
-  state.towers.push({ slotId, helperId, rank: 0, cool: 0.15 });
+  state.towers.push({ slotId, helperId, rank: 0, cool: 0.15, land: 0.22 });
+  state.events.push({ type: 'place' });
   return true;
 }
 
@@ -415,6 +421,8 @@ export function upgradeTower(state, level, slotId) {
   if (!help || state.coins < help.upgradeCost) return false;
   state.coins -= help.upgradeCost;
   tower.rank = 1;
+  tower.land = 0.22;
+  state.events.push({ type: 'upgrade' });
   return true;
 }
 
@@ -590,7 +598,7 @@ function collectDrops(state, level) {
       const gain = drop.value * (level.hero.coinMult || 1);
       state.coins += gain;
       pushFx(state, { kind: 'coin', x: drop.x, y: drop.y, text: '+' + gain, life: 0.55 });
-      state.events.push({ type: 'coin' });
+      state.events.push({ type: 'coin', x: drop.x, y: drop.y });
       continue;
     }
     drops.push(drop);
@@ -740,6 +748,7 @@ export function step(state, level, dt) {
     tower.mute = Math.max(0, (tower.mute || 0) - dt);
     tower.cool -= dt * towerHaste(state, level, slot);
     tower.pose = Math.max(0, (tower.pose || 0) - dt);
+    if (tower.land) tower.land = Math.max(0, tower.land - dt);
     if (tower.mute > 0) continue;
     if (stats.reveal) revealNear(state, level, slot.x, slot.y, stats.range);
     if (stats.kind === 'cheer') {
@@ -787,7 +796,7 @@ export function step(state, level, dt) {
       tower.pose = 0.34;
       const at = enemyPos(level, target);
       pushFx(state, { kind: 'door', x: at.x, y: at.y, life: 0.35 });
-      state.events.push({ type: 'place' });
+      state.events.push({ type: 'whoosh' });
       continue;
     }
     if (stats.kind === 'roar') {
@@ -843,6 +852,7 @@ export function step(state, level, dt) {
         hero.wind = 0;
         hero.toss = 0.16;
         hero.cool = level.hero.cooldown;
+        state.events.push({ type: 'shot' });
       }
     }
   } else if (hero.cool <= 0 && hero.wind <= 0) {
@@ -895,6 +905,12 @@ export function step(state, level, dt) {
       const at = enemyPos(level, enemy);
       state.drops.push({ x: at.x, y: at.y, value: def.coins });
       pushFx(state, { kind: 'puff', x: at.x, y: at.y, life: 0.4 });
+      if (enemy.boss) {
+        state.events.push({ type: 'bossDown' });
+        state.shake = Math.max(state.shake, 0.4);
+      } else {
+        state.events.push({ type: 'defeat' });
+      }
       continue;
     }
     if (enemy.dist >= level.pathLen) {
@@ -911,11 +927,12 @@ export function step(state, level, dt) {
       state.phase = 'won';
       state.wonAt = state.time;
       state.countdown = null;
-      state.events.push({ type: 'cheer' });
+      state.events.push({ type: level.id === 'age32' ? 'fanfare' : 'cheer' });
     } else {
       state.phase = 'build';
       state.countdown = level.breakTime;
       state.banner = { text: '歇一会儿', life: 1.2 };
+      state.events.push({ type: 'clear' });
     }
   }
   if (state.phase === 'lost') state.events.push({ type: 'fail' });

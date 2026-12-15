@@ -5,6 +5,20 @@ import { cakeStage } from './sim.js';
 
 const FOAM = ['#e7c99a', '#dcb888', '#d2ae78', '#edd4a8', '#e0c090', '#c9a56e'];
 
+/**
+ * On-screen heights in game pixels. The PNG sources stay at their painted
+ * resolution; drawWorld's devicePixelRatio transform is what puts them on
+ * a retina screen. Do not downsample the files to these sizes.
+ */
+const HERO_H = { toddler: 30, girl4: 36, girl8: 40, girl16: 44, girl32: 48 };
+const DRAW_H = {
+  cowboy: 34, dino: 32, slinky: 29, crab: 18, clown: 24, soldier: 24, bear: 40,
+  dora: 34, copter: 32, door: 32, cloth: 32, runner: 32, hug: 32, line: 32, teach: 52,
+  pupil: 34, owl: 32, broom: 32, pot: 32, glass: 32, robe: 32, troll: 32, ghost: 32, arch: 52,
+  pal: 35, bestie: 34, mom: 36, dad: 38, bully: 33, student: 32, thief: 32, cut: 31, exam: 46,
+  hubby: 36, doodle: 32, coffee: 32, gate: 32, lunch: 32, blame: 32, meet: 32, ticket: 24, deadline: 52,
+};
+
 const sheets = {};
 
 function load(src) {
@@ -16,7 +30,7 @@ function load(src) {
 export function loadArt() {
   const files = {
     map: 'sprites/td/map.png',
-    hero: 'sprites/toddler.png',
+    toddler: 'sprites/td/toddler-idle.png',
     cowboy: 'sprites/td/cowboy.png',
     dino: 'sprites/td/dino.png',
     slinky: 'sprites/td/slinky.png',
@@ -175,10 +189,25 @@ function drawSlot(ctx, slot, tile, selected, filled) {
   if (!filled) drawStar(ctx, slot.x, slot.y, 4, selected ? '#fff1b0' : '#f0d090');
 }
 
-function blit(ctx, img, x, y, height) {
-  if (!ready(img)) return;
-  const width = img.naturalWidth * (height / img.naturalHeight);
-  ctx.drawImage(img, x - width / 2, y - height, width, height);
+function groundShadow(ctx, x, y, width) {
+  ctx.fillStyle = 'rgba(42, 28, 16, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 1, Math.max(5, width * 0.38), 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function spriteWidth(img, height) {
+  return img.naturalWidth * (height / img.naturalHeight);
+}
+
+/** Draw a high-resolution sprite at a game-pixel height. Smoothing is on only for this blit, so the device-pixel buffer (already scaled by dpr) keeps the painted detail instead of chunky source pixels. */
+function paintSprite(ctx, img, height) {
+  const width = spriteWidth(img, height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, -width / 2, -height, width, height);
+  ctx.imageSmoothingEnabled = false;
+  return width;
 }
 
 function drawHero(ctx, state, level, showRange) {
@@ -196,11 +225,6 @@ function drawHero(ctx, state, level, showRange) {
     ctx.fillStyle = '#fff6c0';
     ctx.fillRect(hero.mark.x - 2, hero.mark.y - 2, 4, 4);
   }
-  ctx.strokeStyle = 'rgba(255, 220, 140, 0.85)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(hero.x, hero.y + 1, tile * 0.42, tile * 0.18, 0, 0, Math.PI * 2);
-  ctx.stroke();
   if (hero.cool > 0 && level.hero.cooldown > 0) {
     const ready = 1 - hero.cool / level.hero.cooldown;
     ctx.strokeStyle = 'rgba(255, 246, 180, 0.95)';
@@ -237,21 +261,45 @@ function drawHero(ctx, state, level, showRange) {
   if (hero.wind > 0) lean = hero.facing === 'left' ? 5 : -5;
   else if (hero.toss > 0) lean = hero.facing === 'left' ? -7 : 7;
   if (level.heroSingle) {
-    const dh = tile * 2.4;
-    const dw = dh * (sheet.naturalWidth / sheet.naturalHeight);
-    const bob = hero.dest ? Math.sin(state.time * 12) * 1.5 : 0;
+    const dh = HERO_H[level.heroSprite] || 40;
+    const dw = spriteWidth(sheet, dh);
+    const bob = hero.dest ? Math.sin(state.time * 12) * 1 : 0;
+    groundShadow(ctx, hero.x, hero.y + 1, dw);
     ctx.save();
-    ctx.translate(hero.x + lean, hero.y + 2 - bob);
+    ctx.translate(hero.x + lean, hero.y + 1 - bob);
     if (hero.facing === 'left') ctx.scale(-1, 1);
-    ctx.drawImage(sheet, -dw / 2, -dh, dw, dh);
+    paintSprite(ctx, sheet, dh);
+    ctx.restore();
+    return;
+  }
+  // Nursery walk sheets are 4×4. A single painted portrait (age 2) is drawn whole.
+  const frameW = 14;
+  const frameH = 30;
+  if (sheet.naturalWidth < frameW * 2 || sheet.naturalHeight < frameH * 2) {
+    const dh = HERO_H[level.heroSprite] || HERO_H.toddler;
+    const dw = spriteWidth(sheet, dh);
+    groundShadow(ctx, hero.x, hero.y + 1, dw);
+    ctx.save();
+    ctx.translate(hero.x + lean, hero.y + 1);
+    if (hero.facing === 'left') ctx.scale(-1, 1);
+    paintSprite(ctx, sheet, dh);
     ctx.restore();
     return;
   }
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
-  const dh = tile * 2.2;
-  const dw = dh * (24 / 50);
-  ctx.drawImage(sheet, col * 24, row * 50, 24, 50, hero.x - dw / 2 + lean, hero.y - dh + 2, dw, dh);
+  groundShadow(ctx, hero.x, hero.y + 1, frameW);
+  ctx.drawImage(
+    sheet,
+    col * frameW,
+    row * frameH,
+    frameW,
+    frameH,
+    hero.x - frameW / 2 + lean,
+    hero.y - frameH + 1,
+    frameW,
+    frameH,
+  );
 }
 
 function hpBar(ctx, x, y, hp, max, width) {
@@ -586,11 +634,15 @@ function drawPlacementRange(ctx, level, state, selectedId, armedId) {
 function drawHelper(ctx, state, tower, slot, help, level) {
   const img = sheets[tower.helperId];
   const pose = tower.pose || 0;
-  const height = level.tile * 1.8;
+  const height = DRAW_H[tower.helperId] || level.tile * 1.7;
+  const width = ready(img) ? spriteWidth(img, height) : height;
   const footX = slot.x;
   const footY = slot.y + level.tile * 0.45;
+  const land = tower.land || 0;
+  const hop = land > 0 ? Math.sin((1 - land / 0.22) * Math.PI) * 5 : 0;
+  groundShadow(ctx, footX, footY, width);
   ctx.save();
-  ctx.translate(footX, footY);
+  ctx.translate(footX, footY - hop);
   if (help.kind === 'lasso' && pose > 0) {
     const swing = Math.sin((1 - pose / 0.34) * Math.PI);
     ctx.rotate(swing * 0.45);
@@ -611,10 +663,7 @@ function drawHelper(ctx, state, tower, slot, help, level) {
     ctx.translate(0, -pounce);
     ctx.scale(stretch, 1 / stretch);
   }
-  if (ready(img)) {
-    const width = img.naturalWidth * (height / img.naturalHeight);
-    ctx.drawImage(img, -width / 2, -height, width, height);
-  }
+  if (ready(img)) paintSprite(ctx, img, height);
   ctx.restore();
   if ((tower.mute || 0) > 0) {
     ctx.fillStyle = '#fff6e4';
@@ -632,12 +681,24 @@ function drawHelper(ctx, state, tower, slot, help, level) {
 }
 
 function drawEnemy(ctx, enemy, at, tile, time) {
-  const img = sheets[enemy.look || enemy.type];
-  const height = enemy.boss ? tile * 3.2 : tile * 1.8;
-  const floatY = enemy.air ? 10 + Math.sin(time * 7 + enemy.id) * 3 : 0;
-  const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 4 : 0;
+  const look = enemy.look || enemy.type;
+  const img = sheets[look];
+  const height = DRAW_H[look] || (enemy.boss ? tile * 2.6 : tile * 1.6);
+  const width = ready(img) ? spriteWidth(img, height) : height;
+  const floatY = enemy.air ? 8 + Math.sin(time * 7 + enemy.id) * 2 : 0;
+  const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 2 : 0;
   const foot = at.y + tile * 0.42 - floatY - dance;
-  blit(ctx, img, at.x, foot, height);
+  const kick = enemy.flash > 0 ? 2 : 0;
+  groundShadow(ctx, at.x, at.y + tile * 0.42, width);
+  ctx.save();
+  ctx.translate(at.x + kick, foot);
+  if (enemy.flash > 0) ctx.scale(1.12, 0.88);
+  if (ready(img)) paintSprite(ctx, img, height);
+  if (enemy.flash > 0) {
+    ctx.fillStyle = 'rgba(255, 246, 230, 0.55)';
+    ctx.fillRect(-width * 0.4, -height * 0.82, width * 0.8, height * 0.62);
+  }
+  ctx.restore();
   if ((enemy.burst || 0) > 0) {
     ctx.fillStyle = '#6e747c';
     ctx.fillRect(at.x - 12, foot - height * 0.45, 4, 2);
@@ -657,10 +718,6 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillStyle = '#f4fbff';
     ctx.fillRect(at.x - 4, foot - 4, 1, 1);
     ctx.fillRect(at.x + 3, foot - 5, 1, 1);
-  }
-  if (enemy.flash > 0) {
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.fillRect(at.x - height * 0.28, foot - height * 0.72, height * 0.56, height * 0.18);
   }
   if (enemy.ice) {
     ctx.fillStyle = 'rgba(170, 220, 255, 0.42)';

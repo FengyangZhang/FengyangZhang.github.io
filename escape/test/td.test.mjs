@@ -971,16 +971,59 @@ test('the deadline boss summons at most two tickets', () => {
   }
 });
 
+function pngSize(rel) {
+  const buf = fs.readFileSync(path.join(root, rel));
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+}
+
+test('characters keep detailed sources and grow on screen', () => {
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  const hero = render.match(/const HERO_H = \{([^}]+)\}/);
+  assert.ok(hero, 'hero draw heights');
+  const heights = [...hero[1].matchAll(/(\w+):\s*(\d+)/g)].map((item) => [item[1], Number(item[2])]);
+  const byName = Object.fromEntries(heights);
+  assert.deepEqual(heights.map((item) => item[1]), [30, 36, 40, 44, 48]);
+  assert.ok(byName.toddler < byName.girl4 && byName.girl4 < byName.girl8 && byName.girl8 < byName.girl16 && byName.girl16 < byName.girl32);
+  for (const name of ['toddler-idle.png', 'girl4.png', 'girl8.png', 'girl16.png', 'girl32.png', 'hubby.png', 'dad.png', 'mom.png']) {
+    const size = pngSize('sprites/td/' + name);
+    assert.ok(size.h >= 120, name + ' stays high resolution, got ' + size.h);
+  }
+  assert.match(render, /imageSmoothingEnabled = true/);
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  assert.match(main, /Math\.min\(3, window\.devicePixelRatio/);
+  const bear = pngSize('sprites/td/bear.png');
+  const crab = pngSize('sprites/td/crab.png');
+  assert.ok(bear.h > crab.h);
+});
+
+test('placing, upgrading, and skills emit their sounds', () => {
+  const state = fresh();
+  state.events.length = 0;
+  assert.equal(placeTower(state, LEVEL1, LEVEL1.slots[0].id, 'cowboy'), true);
+  assert.ok(state.events.some((event) => event.type === 'place'));
+  state.coins = 200;
+  assert.equal(upgradeTower(state, LEVEL1, LEVEL1.slots[0].id), true);
+  assert.ok(state.events.some((event) => event.type === 'upgrade'));
+  state.phase = 'wave';
+  state.skill = 'ready';
+  state.rage = 'ready';
+  assert.equal(useSkill(state), true);
+  assert.equal(useRage(state), true);
+  assert.ok(state.events.some((event) => event.type === 'freeze'));
+  assert.ok(state.events.some((event) => event.type === 'rage'));
+});
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v46/);
+  assert.match(sw, /xingzhu-escape-v53/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
   const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
   assert.doesNotMatch(render, /slow < 0\.95[\s\S]{0,120}height \* 0\.7/);
   assert.match(sw, /toddler-idle\.png/);
+  assert.doesNotMatch(sw, /toddler-walk\.png/);
   assert.match(ui, /蛋糕被吃光啦/);
   for (const file of [
     'js/td/main.js',

@@ -141,6 +141,15 @@ function skillButtons(level, state) {
   return '<div class="skills">' + buttons.join('') + '</div>';
 }
 
+/** HUD face heights follow the on-map order: 30, 36, 40, 44, 48. */
+const HERO_HUD_H = {
+  'sprites/td/toddler-idle.png': 21,
+  'sprites/td/girl4.png': 26,
+  'sprites/td/girl8.png': 28,
+  'sprites/td/girl16.png': 31,
+  'sprites/td/girl32.png': 34,
+};
+
 function activeButton(state, face, act, label, mode, left, total, countdown) {
   const busy = mode === 'busy';
   const spent = mode === 'spent';
@@ -148,9 +157,10 @@ function activeButton(state, face, act, label, mode, left, total, countdown) {
   const cls = busy ? 'busy' : spent ? 'spent' : ready ? 'ready' : 'wait';
   const portion = busy ? Math.max(0, left / total) : 0;
   const text = busy && countdown ? String(Math.max(1, Math.ceil(left))) : (spent ? '用过' : label);
+  const hudH = HERO_HUD_H[face] || 28;
   return '<button class="skill ' + (act === 'rage' ? 'rage ' : '') + cls + '" data-act="' + act + '"' + (ready ? '' : ' disabled') + ' aria-label="' + label + '">' +
     (busy ? '<i class="ring" style="--p:' + portion.toFixed(3) + '"></i>' : '') +
-    '<img src="' + face + '" alt="">' +
+    '<img src="' + face + '" alt="" style="height:' + hudH + 'px">' +
     '<span>' + text + '</span></button>';
 }
 
@@ -185,7 +195,7 @@ function hud(model) {
       candles(model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
-    '<div class="status"><span>币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
+    '<div class="status"><span id="coin-count">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
   );
 }
 
@@ -326,14 +336,25 @@ function overlay(model, state) {
   return '';
 }
 
+/** Display heights for the ×2 card. Same order as the map: 30, 36, 40, 44, 48. */
+const GROW_H = {
+  'sprites/td/toddler-idle.png': 120,
+  'sprites/td/girl4.png': 144,
+  'sprites/td/girl8.png': 160,
+  'sprites/td/girl16.png': 176,
+  'sprites/td/girl32.png': 192,
+};
+
 function growView(model) {
   const spec = model.grow || GROW.age4;
+  const fromH = GROW_H[spec.from] || 144;
+  const toH = GROW_H[spec.to] || 160;
   return (
     '<button class="grow" data-act="skip-grow">' +
       '<b class="grow-x">×2</b>' +
       '<div class="grow-stage">' +
-        '<img class="grow-from" src="' + spec.from + '" alt="">' +
-        '<img class="grow-to" src="' + spec.to + '" alt="">' +
+        '<img class="grow-from" style="--h:' + fromH + 'px" src="' + spec.from + '" alt="">' +
+        '<img class="grow-to" style="--h:' + toH + 'px" src="' + spec.to + '" alt="">' +
       '</div>' +
       '<p>' + esc(spec.fromAge) + ' → ' + esc(spec.toAge) + '</p>' +
       '<span>点一下跳过</span>' +

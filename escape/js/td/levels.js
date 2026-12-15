@@ -52,6 +52,8 @@ export const LEVEL1 = {
   id: 'age2',
   age: 2,
   name: '两岁',
+  heroSprite: 'toddler',
+  heroSingle: true,
   candle: 'age2',
   mapW: COLS * TILE,
   mapH: ROWS * TILE,

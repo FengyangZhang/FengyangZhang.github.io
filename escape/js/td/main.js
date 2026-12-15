@@ -36,6 +36,7 @@ const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d', { alpha: false });
 const app = document.getElementById('app');
 const audio = createAudio();
+audio.noPad();
 const ui = createUI(app);
 const art = loadArt();
 void art;
@@ -58,7 +59,8 @@ let mapView = { scale: 1, ox: 0, oy: 0 };
 function resize() {
   view.w = window.innerWidth;
   view.h = window.innerHeight;
-  view.dpr = Math.min(2, window.devicePixelRatio || 1);
+  // iPhone retina is 3. Capping at 2 threw away the painted sprite detail.
+  view.dpr = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = Math.floor(view.w * view.dpr);
   canvas.height = Math.floor(view.h * view.dpr);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -103,6 +105,7 @@ function startGrow(id) {
   pendingLevel = id;
   growSpec = GROW[id];
   screen = 'grow';
+  audio.grow();
   clearTimeout(growTimer);
   growTimer = setTimeout(finishGrow, 3200);
   refresh();
@@ -123,6 +126,7 @@ function beginLevel(id) {
   if (!level) return;
   if (previewingRage()) level = { ...level, id: 'age16' };
   state = createMatch(level, { lit: litAtStart(progress, level) });
+  if (state.unlock) audio.unlockChime();
   selected = null;
   armed = null;
   info = null;
@@ -137,14 +141,41 @@ function rewardIfWon() {
   saveProgress(localStorage, progress);
 }
 
+let coinFlies = 0;
+function flyCoin(x, y) {
+  if (coinFlies >= 6) return;
+  const el = document.createElement('i');
+  el.className = 'coin-fly';
+  const sx = mapView.ox + x * mapView.scale;
+  const sy = mapView.oy + y * mapView.scale;
+  el.style.left = sx + 'px';
+  el.style.top = sy + 'px';
+  document.body.appendChild(el);
+  coinFlies += 1;
+  const target = document.getElementById('coin-count');
+  const box = target ? target.getBoundingClientRect() : { left: 24, top: 72, width: 12, height: 12 };
+  const dx = box.left + 8 - sx;
+  const dy = box.top + 6 - sy;
+  requestAnimationFrame(() => {
+    el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  });
+  setTimeout(() => {
+    el.remove();
+    coinFlies = Math.max(0, coinFlies - 1);
+  }, 420);
+}
+
 function playEvents() {
   if (!state) return;
   for (const event of state.events) {
     const fn = audio[event.type];
     if (typeof fn === 'function') fn.call(audio);
+    if (event.type === 'coin' && event.x != null) flyCoin(event.x, event.y);
   }
   state.events.length = 0;
 }
+
+window.addEventListener('pointerdown', () => audio.unlock(), { once: false });
 
 app.addEventListener('click', (event) => {
   const el = event.target.closest('[data-act]');

@@ -33,8 +33,8 @@ html, body {
   inset: 0;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  /* Characters are already filtered into the device-pixel buffer. A second pixelated pass would turn them back into blocks. */
+  image-rendering: auto;
 }
 
 #app { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
@@ -159,11 +159,12 @@ html, body {
   font: inherit;
 }
 .skill img {
-  width: 28px;
-  height: 32px;
+  width: auto;
+  height: 28px;
+  max-width: 36px;
   object-fit: contain;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  object-position: center bottom;
+  image-rendering: auto;
 }
 .skill span { font-size: 12px; line-height: 1.1; }
 .skill.wait { opacity: 0.55; }
@@ -249,7 +250,7 @@ html, body {
   width: 22px;
   height: 22px;
   object-fit: contain;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 .helpers {
   display: grid;
@@ -301,13 +302,22 @@ html, body {
   width: 28px;
   height: 28px;
   object-fit: contain;
-  image-rendering: pixelated;
+  object-position: center bottom;
+  image-rendering: auto;
 }
-.helper img[src$="hubby.png"] {
-  width: 44px;
-  height: 44px;
-  object-fit: cover;
-  object-position: top center;
+.btn:active, .skill:active, .helper-main:active, .icon-btn:active {
+  transform: translateY(2px);
+}
+.coin-fly {
+  position: fixed;
+  z-index: 30;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  background: #f5c20e;
+  box-shadow: 0 0 0 2px #6b4228;
+  pointer-events: none;
+  transition: transform 0.38s linear;
 }
 .helper span { color: #8a5a32; }
 .helper-main:disabled { opacity: 0.4; }
@@ -366,7 +376,7 @@ html, body {
   height: 72px;
   object-fit: cover;
   object-position: top;
-  image-rendering: pixelated;
+  image-rendering: auto;
   background: #e7d3b0;
   border: 3px solid var(--line);
 }
@@ -533,11 +543,11 @@ html, body {
 .grow-from, .grow-to {
   position: absolute;
   left: 50%;
-  bottom: 10px;
-  height: 220px;
+  bottom: 8px;
+  height: var(--h, 144px);
   width: auto;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
+  transform-origin: center bottom;
 }
 .grow-from { animation: grow-out 3.2s ease forwards; }
 .grow-to { opacity: 0; animation: grow-in 3.2s ease forwards; }
@@ -553,13 +563,13 @@ html, body {
 .grow span { opacity: 0.8; }
 @keyframes grow-out {
   0% { opacity: 1; transform: translateX(-50%) scale(1); }
-  40% { opacity: 1; transform: translateX(-50%) scale(1.08); filter: brightness(1.4); }
-  68% { opacity: 0; transform: translateX(-50%) scale(1.35); filter: brightness(2); }
-  100% { opacity: 0; transform: translateX(-50%) scale(1.35); }
+  40% { opacity: 1; transform: translateX(-50%) scale(1.06); filter: brightness(1.4); }
+  68% { opacity: 0; transform: translateX(-50%) scale(1.18); filter: brightness(2); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.18); }
 }
 @keyframes grow-in {
-  0%, 42% { opacity: 0; transform: translateX(-50%) scale(0.55); }
-  72% { opacity: 1; transform: translateX(-50%) scale(1.12); filter: brightness(1.7); }
+  0%, 42% { opacity: 0; transform: translateX(-50%) scale(0.62); }
+  72% { opacity: 1; transform: translateX(-50%) scale(1.08); filter: brightness(1.7); }
   100% { opacity: 1; transform: translateX(-50%) scale(1); filter: none; }
 }
 @keyframes grow-pop {
