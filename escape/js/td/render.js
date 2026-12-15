@@ -142,15 +142,15 @@ function drawStar(ctx, cx, cy, r, color) {
 }
 
 const BAY_LABELS = [
-  ['SF', 14, 208],
-  ['Stanford', 12, 332],
-  ['Google', 12, 394],
-  ['Meta', 12, 444],
-  ['Apple', 164, 316],
-  ['San Jose', 196, 236],
-  ['VMware', 256, 398],
-  ['Asana', 264, 452],
-  ['280', 308, 348],
+  ['SF', 8, 234],
+  ['Stanford', 6, 352],
+  ['Google', 14, 400],
+  ['Meta', 18, 452],
+  ['Apple', 162, 314],
+  ['San Jose', 248, 252],
+  ['VMware', 250, 428],
+  ['Asana', 250, 462],
+  ['280', 308, 360],
 ];
 
 function drawBayLabels(ctx) {
