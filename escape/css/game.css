@@ -301,13 +301,22 @@ html, body {
   width: 28px;
   height: 28px;
   object-fit: contain;
+  object-position: center bottom;
   image-rendering: pixelated;
 }
-.helper img[src$="hubby.png"] {
-  width: 44px;
-  height: 44px;
-  object-fit: cover;
-  object-position: top center;
+.btn:active, .skill:active, .helper-main:active, .icon-btn:active {
+  transform: translateY(2px);
+}
+.coin-fly {
+  position: fixed;
+  z-index: 30;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  background: #f5c20e;
+  box-shadow: 0 0 0 2px #6b4228;
+  pointer-events: none;
+  transition: transform 0.38s linear;
 }
 .helper span { color: #8a5a32; }
 .helper-main:disabled { opacity: 0.4; }

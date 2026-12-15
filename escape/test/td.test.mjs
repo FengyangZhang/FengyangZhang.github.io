@@ -971,10 +971,50 @@ test('the deadline boss summons at most two tickets', () => {
   }
 });
 
+function pngSize(rel) {
+  const buf = fs.readFileSync(path.join(root, rel));
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+}
+
+test('characters share one pixel scale', () => {
+  const girl = pngSize('sprites/td/girl32.png');
+  assert.ok(girl.h >= 40 && girl.h <= 52);
+  assert.ok(girl.w >= 16 && girl.w <= 28);
+  for (const name of ['girl4.png', 'girl8.png', 'girl16.png']) {
+    const size = pngSize('sprites/td/' + name);
+    assert.ok(size.h >= 36 && size.h <= 48, name);
+  }
+  for (const name of ['cowboy.png', 'hubby.png', 'mom.png', 'dora.png', 'pal.png']) {
+    const size = pngSize('sprites/td/' + name);
+    assert.ok(size.h <= 36 && size.h >= 28, name);
+  }
+  const bear = pngSize('sprites/td/bear.png');
+  const crab = pngSize('sprites/td/crab.png');
+  assert.ok(bear.h > crab.h);
+  assert.ok(bear.w <= 48);
+});
+
+test('placing, upgrading, and skills emit their sounds', () => {
+  const state = fresh();
+  state.events.length = 0;
+  assert.equal(placeTower(state, LEVEL1, LEVEL1.slots[0].id, 'cowboy'), true);
+  assert.ok(state.events.some((event) => event.type === 'place'));
+  state.coins = 200;
+  assert.equal(upgradeTower(state, LEVEL1, LEVEL1.slots[0].id), true);
+  assert.ok(state.events.some((event) => event.type === 'upgrade'));
+  state.phase = 'wave';
+  state.skill = 'ready';
+  state.rage = 'ready';
+  assert.equal(useSkill(state), true);
+  assert.equal(useRage(state), true);
+  assert.ok(state.events.some((event) => event.type === 'freeze'));
+  assert.ok(state.events.some((event) => event.type === 'rage'));
+});
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v46/);
+  assert.match(sw, /xingzhu-escape-v47/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

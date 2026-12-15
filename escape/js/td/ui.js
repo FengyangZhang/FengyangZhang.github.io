@@ -185,7 +185,7 @@ function hud(model) {
       candles(model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
-    '<div class="status"><span>币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
+    '<div class="status"><span id="coin-count">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
   );
 }
 
