@@ -132,30 +132,38 @@ test('a boss hold is short and cannot be chained', () => {
   assert.ok(bear.stun > 0.3 && bear.stun < 0.45, String(bear.stun));
 });
 
-test('coin drops are 5 percent under the previous rewards', () => {
+test('coin drops pay exactly 95 percent, carrying the fraction', () => {
   assert.equal(LEVEL1.coins, 150);
-  assert.equal(LEVEL2.coins, 150);
-  assert.equal(LEVEL1.enemies.crab.coins, 9);
-  assert.equal(LEVEL1.enemies.crabSoft.coins, 9);
-  assert.equal(LEVEL1.enemies.soldier.coins, 6);
-  assert.equal(LEVEL1.enemies.soldierSoft.coins, 6);
-  assert.equal(LEVEL1.enemies.clown.coins, 13);
-  assert.equal(LEVEL1.enemies.clownSoft.coins, 13);
-  assert.equal(LEVEL1.enemies.bear.coins, 20);
-  assert.equal(LEVEL2.enemies.runner.coins, 8);
-  assert.equal(LEVEL2.enemies.runnerSoft.coins, 8);
-  assert.equal(LEVEL2.enemies.line.coins, 8);
-  assert.equal(LEVEL2.enemies.lineSoft.coins, 8);
-  assert.equal(LEVEL2.enemies.hug.coins, 13);
-  assert.equal(LEVEL2.enemies.teach.coins, 20);
-  assert.equal(LEVEL3.enemies.robe.coins, 9);
-  assert.equal(LEVEL3.enemies.ghost.coins, 8);
-  assert.equal(LEVEL3.enemies.arch.coins, 20);
-  assert.equal(LEVEL4.enemies.cut.coins, 8);
-  assert.equal(LEVEL4.enemies.exam.coins, 20);
-  assert.equal(LEVEL5.enemies.blame.coins, 11);
-  assert.equal(LEVEL5.enemies.ticket.coins, 8);
-  assert.equal(LEVEL5.enemies.deadline.coins, 20);
+  assert.equal(LEVEL1.enemies.crab.coins, 10);
+  assert.equal(LEVEL1.enemies.soldier.coins, 7);
+  assert.equal(LEVEL1.enemies.clown.coins, 14);
+  assert.equal(LEVEL1.enemies.bear.coins, 21);
+  assert.equal(LEVEL2.enemies.runner.coins, 9);
+  assert.equal(LEVEL5.enemies.blame.coins, 12);
+  assert.equal(LEVEL5.enemies.deadline.coins, 21);
+  const state = fresh();
+  holdWave(state);
+  const before = state.coins;
+  function drop(type) {
+    state.enemies = [{
+      id: 9, type, dist: 20, hp: 1, max: 30, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+    }];
+    hurt(state, LEVEL1, state.enemies[0], 5, 0);
+    step(state, LEVEL1, 0.05);
+    state.phase = 'build';
+    state.hero.x = state.drops[0].x;
+    state.hero.y = state.drops[0].y;
+    step(state, LEVEL1, 0.05);
+    state.phase = 'wave';
+  }
+  drop('crab');
+  drop('crab');
+  drop('crab');
+  const paid = state.coins - before;
+  const exact = 10 * 0.95 * 3;
+  assert.equal(paid, Math.floor(exact));
+  assert.ok(Math.abs(state.coinFrac - (exact - paid)) < 1e-6, state.coinFrac);
+  assert.ok(Math.abs(paid + state.coinFrac - exact) < 1e-6);
 });
 
 test('level 1 has no active skill', () => {
@@ -325,7 +333,8 @@ test('coins drop on defeat and the hero picks them up', () => {
   state.hero.y = state.drops[0].y;
   step(state, LEVEL1, 0.05);
   assert.equal(state.drops.length, 0);
-  assert.equal(state.coins, coins + LEVEL1.enemies.crab.coins);
+  assert.equal(state.coins, coins + Math.floor(LEVEL1.enemies.crab.coins * 0.95));
+  assert.ok(Math.abs(state.coinFrac - 0.5) < 1e-6);
 });
 
 test('one toy at the cake loses the level', () => {
@@ -1037,7 +1046,7 @@ test('placing, upgrading, and skills emit their sounds', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v54/);
+  assert.match(sw, /xingzhu-escape-v55/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

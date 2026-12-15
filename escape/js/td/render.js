@@ -72,6 +72,11 @@ export function loadArt() {
     exam: 'sprites/td/exam.png',
     map5: 'sprites/td/map5.png',
     girl32: 'sprites/td/girl32.png',
+    toddlerAtk: 'sprites/td/toddler-attack.png',
+    girl4Atk: 'sprites/td/girl4-attack.png',
+    girl8Atk: 'sprites/td/girl8-attack.png',
+    girl16Atk: 'sprites/td/girl16-attack.png',
+    girl32Atk: 'sprites/td/girl32-attack.png',
     hubby: 'sprites/td/hubby.png',
     doodle: 'sprites/td/doodle.png',
     coffee: 'sprites/td/coffee.png',
@@ -325,28 +330,45 @@ function traceWhoosh(ctx, sprite, phase) {
   ctx.restore();
 }
 
-function paintAttackingGirl(ctx, img, dh, sprite, hero) {
-  const phase = girlPhase(hero);
-  const pose = girlPose(sprite, phase);
-  if (sprite === 'girl16' && phase && phase.name === 'hit') {
-    for (const trail of [0.55, 0.28]) {
-      ctx.save();
-      ctx.globalAlpha = 0.22 * (1 - phase.t * 0.4);
-      ctx.translate(pose.x - 6 * trail, pose.y);
-      ctx.rotate(pose.rot - 0.35 * trail);
-      ctx.scale(pose.sx, pose.sy);
-      paintSprite(ctx, img, dh);
-      ctx.restore();
-    }
-  }
-  ctx.save();
-  ctx.translate(pose.x, pose.y);
-  ctx.rotate(pose.rot);
-  ctx.scale(pose.sx, pose.sy);
-  paintSprite(ctx, img, dh);
-  ctx.restore();
-  traceWhoosh(ctx, sprite, phase);
-  return Math.abs(pose.y);
+const ATTACK = {
+  toddler: { key: 'toddlerAtk', idleW: 81, idleH: 160, padL: 10 },
+  girl4: { key: 'girl4Atk', idleW: 81, idleH: 160, padL: 10 },
+  girl8: { key: 'girl8Atk', idleW: 68, idleH: 160, padL: 8 },
+  girl16: { key: 'girl16Atk', idleW: 55, idleH: 176, padL: 8 },
+  girl32: { key: 'girl32Atk', idleW: 55, idleH: 176, padL: 8 },
+};
+
+/** 0 anticipation, 1 windup, 2 strike, 3 recovery. -1 means the idle painting. */
+function attackIndex(hero) {
+  if (!(hero.act > 0)) return -1;
+  const len = hero.actLen || GIRL_ACT;
+  const u = 1 - hero.act / len;
+  if (u < 0.12) return 0;
+  if (u < GIRL_WIND / GIRL_ACT) return 1;
+  if (u < 0.55) return 2;
+  return 3;
+}
+
+function paintAttackFrame(ctx, img, dh, meta, index) {
+  const frames = 4;
+  const fw = img.naturalWidth / frames;
+  const fh = img.naturalHeight;
+  const scale = dh / meta.idleH;
+  const bodyCenter = meta.padL + meta.idleW / 2;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    index * fw,
+    0,
+    fw,
+    fh,
+    -bodyCenter * scale,
+    -fh * scale,
+    fw * scale,
+    fh * scale,
+  );
+  ctx.imageSmoothingEnabled = false;
 }
 
 function drawGirlProjectile(ctx, shot, sy) {
@@ -390,25 +412,25 @@ function drawGirlProjectile(ctx, shot, sy) {
     ctx.ellipse(3.2, 0, 2, 1.4, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (style === 'girl16') {
-    for (const step of [14, 8, 0]) {
-      ctx.globalAlpha = step === 0 ? 1 : 0.35;
-      ctx.fillStyle = step === 0 ? '#fff6d8' : '#ffe2a8';
-      ctx.beginPath();
-      ctx.ellipse(-ux * step, -uy * step, 4.2 - step * 0.12, 2.2, Math.atan2(uy, ux), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (style === 'girl32') {
-    ctx.strokeStyle = 'rgba(255, 228, 190, 0.95)';
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = '#1a2c60';
     ctx.beginPath();
-    ctx.moveTo(-ux * 16 - uy * 3, -uy * 16 + ux * 3);
-    ctx.quadraticCurveTo(-ux * 6, -uy * 6, ux * 4, uy * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#fff8ea';
-    ctx.beginPath();
-    ctx.ellipse(ux * 3, uy * 1, 2.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.roundRect(-8, -4, 16, 8, 3);
     ctx.fill();
+    ctx.fillStyle = '#d4b04e';
+    ctx.fillRect(-8, -1, 16, 2);
+  } else if (style === 'girl32') {
+    ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = '#f4f0e6';
+    ctx.beginPath();
+    ctx.roundRect(-6, -8, 12, 16, 2);
+    ctx.fill();
+    ctx.fillStyle = '#b49234';
+    ctx.beginPath();
+    ctx.arc(0, -8, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#406ca8';
+    ctx.fillRect(-3, -2, 6, 5);
   } else {
     const squash = 1 + 0.18 * Math.sin((shot.flown || 0) * 0.35);
     ctx.rotate(0.3);
@@ -474,16 +496,19 @@ function drawHero(ctx, state, level, showRange) {
   if (!ready(sheet)) return;
   const portrait = level.heroSingle || sheet.naturalWidth < 28 || sheet.naturalHeight < 60;
   if (portrait) {
-    const dh = HERO_H[level.heroSprite] || HERO_H.toddler;
+    const sprite = level.heroSprite || 'toddler';
+    const meta = ATTACK[sprite];
+    const attack = meta && sheets[meta.key];
+    const frame = attackIndex(hero);
+    const dh = HERO_H[sprite] || HERO_H.toddler;
     const dw = spriteWidth(sheet, dh);
-    const phase = girlPhase(hero);
-    const airborne = phase && phase.name === 'hit' ? 0.72 : 1;
-    const bob = phase ? 0 : hero.dest ? Math.sin(state.time * 12) * 1 : 0;
-    groundShadow(ctx, hero.x, hero.y + 1, dw * airborne);
+    const bob = frame < 0 && hero.dest ? Math.sin(state.time * 12) * 1 : 0;
+    groundShadow(ctx, hero.x, hero.y + 1, dw);
     ctx.save();
     ctx.translate(hero.x, hero.y + 1 - bob);
     if (hero.facing === 'left') ctx.scale(-1, 1);
-    paintAttackingGirl(ctx, sheet, dh, level.heroSprite || 'toddler', hero);
+    if (frame >= 0 && ready(attack)) paintAttackFrame(ctx, attack, dh, meta, frame);
+    else paintSprite(ctx, sheet, dh);
     ctx.restore();
     return;
   }
@@ -971,50 +996,46 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
 }
 
-/** Five ages, three beats, on a dark ground. Used by the pose contact sheet. */
+/** Five ages, four painted frames each, on a dark ground. */
 export function drawAttackBoard(ctx, view) {
   const dpr = view.dpr || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#3e3832';
   ctx.fillRect(0, 0, view.w, view.h);
-  const ages = [
-    ['toddler', '两岁', 30],
-    ['girl4', '四岁', 36],
-    ['girl8', '八岁', 40],
-    ['girl16', '十六岁', 44],
-    ['girl32', '三十二岁', 48],
+  const rows = [
+    ['toddler', '两岁 · 积木'],
+    ['girl4', '四岁 · 积木'],
+    ['girl8', '八岁 · 魔杖'],
+    ['girl16', '十六岁 · 笔袋'],
+    ['girl32', '三十二岁 · 工牌'],
   ];
-  const beats = [
-    ['蓄力', 0.576],
-    ['出手', 0.32],
-    ['收回', 0.14],
-  ];
-  const gutter = 56;
-  const colW = (view.w - gutter) / ages.length;
-  const rowH = (view.h - 36) / beats.length;
-  ctx.fillStyle = '#ece2d6';
-  ctx.font = '15px "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif';
+  const beats = ['蓄力', '举手', '出手', '收回'];
+  const gutter = 118;
+  const top = 28;
+  const colW = (view.w - gutter) / beats.length;
+  const rowH = (view.h - top) / rows.length;
   ctx.textAlign = 'center';
-  ages.forEach((age, col) => {
-    ctx.fillText(age[1], gutter + colW * col + colW / 2, 22);
+  ctx.fillStyle = '#ece2d6';
+  ctx.font = '14px "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif';
+  beats.forEach((label, col) => {
+    ctx.fillText(label, gutter + colW * col + colW / 2, 18);
   });
-  beats.forEach((beat, row) => {
+  rows.forEach((row, r) => {
+    const meta = ATTACK[row[0]];
+    const img = sheets[meta.key];
     ctx.fillStyle = '#cbbba8';
-    ctx.font = '13px "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(beat[0], 8, 36 + row * rowH + 18);
-    ages.forEach((age, col) => {
-      const img = sheets[age[0]];
-      if (!ready(img)) return;
-      const footX = gutter + colW * col + colW / 2;
-      const footY = 36 + row * rowH + rowH - 16;
-      const hero = { act: beat[1], actLen: 0.72, facing: 'right', dest: null };
+    ctx.fillText(row[1], 8, top + r * rowH + rowH * 0.55);
+    if (!ready(img)) return;
+    const fw = img.naturalWidth / 4;
+    const fh = img.naturalHeight;
+    const fit = Math.min((colW - 12) / fw, (rowH - 10) / fh);
+    for (let frame = 0; frame < 4; frame++) {
       ctx.save();
-      ctx.translate(footX, footY);
-      ctx.scale(2.4, 2.4);
-      paintAttackingGirl(ctx, img, age[2], age[0], hero);
+      ctx.translate(gutter + colW * frame + colW / 2, top + (r + 1) * rowH - 6);
+      paintAttackFrame(ctx, img, fit * meta.idleH, meta, frame);
       ctx.restore();
-    });
+    }
   });
 }
 

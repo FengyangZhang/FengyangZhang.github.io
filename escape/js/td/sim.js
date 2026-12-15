@@ -256,6 +256,7 @@ export function createMatch(level, opts = {}) {
       act: 0,
       actLen: 0.72,
     },
+    coinFrac: 0,
     towers: [],
     enemies: [],
     shots: [],
@@ -301,6 +302,7 @@ function rememberWave(state) {
   state.waveMark = {
     wave: state.wave,
     coins: state.coins,
+    coinFrac: state.coinFrac || 0,
     bites: state.bites,
     towers: copyTowers(state.towers),
     heroX: state.hero.x,
@@ -354,6 +356,7 @@ export function retryWave(state) {
   state.phase = 'build';
   state.wave = mark.wave;
   state.coins = mark.coins;
+  state.coinFrac = mark.coinFrac || 0;
   state.bites = mark.bites;
   state.towers = copyTowers(mark.towers);
   state.hero.x = mark.heroX;
@@ -598,9 +601,12 @@ function collectDrops(state, level) {
   const drops = [];
   for (const drop of state.drops) {
     if (hypot(hero.x, hero.y, drop.x, drop.y) <= 20) {
-      const gain = drop.value * (level.hero.coinMult || 1);
+      const raw = drop.value * 0.95 * (level.hero.coinMult || 1);
+      state.coinFrac = (state.coinFrac || 0) + raw;
+      const gain = Math.floor(state.coinFrac + 1e-9);
+      state.coinFrac -= gain;
       state.coins += gain;
-      pushFx(state, { kind: 'coin', x: drop.x, y: drop.y, text: '+' + gain, life: 0.55 });
+      if (gain > 0) pushFx(state, { kind: 'coin', x: drop.x, y: drop.y, text: '+' + gain, life: 0.55 });
       state.events.push({ type: 'coin', x: drop.x, y: drop.y });
       continue;
     }
@@ -843,8 +849,12 @@ export function step(state, level, dt) {
     if (hero.wind <= 0) {
       const targets = heroTargets(level, state);
       targets.forEach((target, index) => {
-        const dx = index === 0 ? -6 : 8;
-        const dy = index === 0 ? 16 : 22;
+        const muzzle = {
+          toddler: [16, 18], girl4: [18, 20], girl8: [30, 24], girl16: [24, 32], girl32: [22, 34],
+        }[level.heroSprite] || [16, 20];
+        const dir = hero.facing === 'left' ? -1 : 1;
+        const dx = dir * muzzle[0] + (index === 0 ? 0 : dir * 6);
+        const dy = muzzle[1] + (index === 0 ? 0 : 6);
         fire(
           state,
           level,
