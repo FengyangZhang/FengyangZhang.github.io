@@ -333,7 +333,7 @@ function traceWhoosh(ctx, sprite, phase) {
 const ATTACK = {
   toddler: { key: 'toddlerAtk', idleW: 81, idleH: 160, padL: 10 },
   girl4: { key: 'girl4Atk', idleW: 81, idleH: 160, padL: 10 },
-  girl8: { key: 'girl8Atk', idleW: 68, idleH: 160, padL: 8 },
+  girl8: { key: 'girl8Atk', idleW: 68, idleH: 160, padL: 24 },
   girl16: { key: 'girl16Atk', idleW: 55, idleH: 176, padL: 8 },
   girl32: { key: 'girl32Atk', idleW: 55, idleH: 176, padL: 8 },
 };

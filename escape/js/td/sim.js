@@ -850,7 +850,7 @@ export function step(state, level, dt) {
       const targets = heroTargets(level, state);
       targets.forEach((target, index) => {
         const muzzle = {
-          toddler: [16, 18], girl4: [18, 20], girl8: [30, 24], girl16: [24, 32], girl32: [22, 34],
+          toddler: [16, 18], girl4: [18, 20], girl8: [28, 20], girl16: [24, 32], girl32: [22, 34],
         }[level.heroSprite] || [16, 20];
         const dir = hero.facing === 'left' ? -1 : 1;
         const dx = dir * muzzle[0] + (index === 0 ? 0 : dir * 6);
