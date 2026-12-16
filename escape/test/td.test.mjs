@@ -23,6 +23,7 @@ import {
   saveProgress,
 } from '../js/td/progress.js';
 import { jumpLitCount, levelFromQuery, noteSecretTap } from '../js/td/jump.js';
+import { playfieldInsets } from '../js/td/render.js';
 import {
   createMatch,
   hurt,
@@ -1225,10 +1226,18 @@ test('five quick taps open the level jump, and the save is not the lit count', (
   assert.deepEqual(JSON.parse(storage.saved).candles, []);
 });
 
+test('level 5 uses the same playfield insets as level 4', () => {
+  const shared = { top: 70, bottom: 150 };
+  assert.deepEqual(playfieldInsets('age32', shared.top, shared.bottom, false), playfieldInsets('age16', shared.top, shared.bottom, false));
+  assert.deepEqual(playfieldInsets('age32', shared.top, shared.bottom, true), { top: 0, bottom: 0 });
+  assert.equal(LEVEL5.mapW, LEVEL4.mapW);
+  assert.equal(LEVEL5.mapH, LEVEL4.mapH);
+});
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v61/);
+  assert.match(sw, /xingzhu-escape-v65/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
@@ -1263,6 +1272,10 @@ test('service worker caches the tower defense', () => {
     'sprites/td/exam.png',
     'js/td/level5.js',
     'sprites/td/map5.png',
+    'sprites/td/landmark-google.png',
+    'sprites/td/landmark-meta.png',
+    'sprites/td/landmark-vmware.png',
+    'sprites/td/landmark-asana.png',
     'sprites/td/girl32.png',
     'sprites/td/doodle.png',
     'sprites/td/deadline.png',

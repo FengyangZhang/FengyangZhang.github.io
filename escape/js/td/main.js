@@ -15,7 +15,7 @@ function litAtStart(progress, level) {
 }
 import { pointAlong } from './layout.js';
 import { grantCandle, loadProgress, saveProgress } from './progress.js';
-import { drawAttackBoard, drawWorld, fitMap, loadArt, screenToMap } from './render.js';
+import { drawAttackBoard, drawWorld, fitMap, loadArt, playfieldInsets, screenToMap } from './render.js';
 import {
   createMatch,
   dismissIntro,
@@ -416,9 +416,8 @@ function frame(now) {
   document.documentElement.style.setProperty('--hud-bottom', hudBottom + 'px');
   document.documentElement.style.setProperty('--dock-reserve', dockReserve + 'px');
   const celebrating = state?.phase === 'won' && level?.id === 'age32';
-  const fitTop = celebrating ? 0 : (level?.id === 'age32' ? hudBottom : top);
-  const fitBottom = celebrating ? 0 : bottom;
-  if (level) mapView = fitMap(view.w, view.h, level, fitTop, fitBottom);
+  const insets = playfieldInsets(level?.id, top, bottom, celebrating);
+  if (level) mapView = fitMap(view.w, view.h, level, insets.top, insets.bottom);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
   if (params.get('preview') === 'poses') {
