@@ -789,10 +789,9 @@ test('the top student reveals a disguised thief', () => {
   assert.equal(state.enemies[0].look, 'thief');
 });
 
-test('level 4 helpers attack a disguised thief while the hero stays put', () => {
-  const state = createMatch(LEVEL4, { intro: false, quiet: true });
+test('only the girl and her best friend can unveil a disguise', () => {
+  const state = createMatch(LEVEL4, { intro: false, quiet: false });
   const at = pointAlong(LEVEL4.points, 40);
-  assert.ok(Math.hypot(LEVEL4.heroStart.x - at.x, LEVEL4.heroStart.y - at.y) > LEVEL4.hero.range);
   state.phase = 'wave';
   state.queue = [{ type: 'thief', in: 80 }];
   state.hero.x = LEVEL4.heroStart.x;
@@ -800,8 +799,9 @@ test('level 4 helpers attack a disguised thief while the hero stays put', () => 
   state.hero.path = null;
   state.enemies.push({
     id: 1, type: 'thief', dist: 40, hp: 132, max: 132, flash: 0, stun: 0, rope: 0, slow: 1,
-    skill: 0, boss: false, cloak: true, revealed: false, look: 'student', realLook: 'thief',
+    skill: 0, boss: false, cloak: true, revealed: false, look: 'mom', realLook: 'thief',
   });
+  assert.ok(Math.hypot(state.hero.x - at.x, state.hero.y - at.y) > 36);
   const reach = LEVEL4.helpers.find((help) => help.id === 'mom').range;
   const slot = LEVEL4.slots.find((item) => Math.hypot(item.x - at.x, item.y - at.y) <= reach - 8);
   assert.ok(slot);
@@ -809,10 +809,30 @@ test('level 4 helpers attack a disguised thief while the hero stays put', () => 
   assert.equal(placeTower(state, LEVEL4, slot.id, 'mom'), true);
   state.towers[0].cool = 0;
   step(state, LEVEL4, 0.05);
-  assert.equal(state.hero.x, LEVEL4.heroStart.x);
-  assert.equal(state.hero.y, LEVEL4.heroStart.y);
+  assert.equal(state.enemies[0].revealed, false);
+  assert.equal(state.shots.length, 0);
+  assert.equal(state.enemies[0].look, 'mom');
+  moveHero(state, LEVEL4, at.x, at.y);
+  for (let i = 0; i < 80 && Math.hypot(state.hero.x - at.x, state.hero.y - at.y) > 30; i++) step(state, LEVEL4, 0.05);
   assert.equal(state.enemies[0].revealed, true);
-  assert.ok(state.shots.length > 0, 'mom fired');
+  assert.equal(state.enemies[0].look, 'thief');
+  assert.ok(state.fx.some((fx) => fx.kind === 'unveil'));
+});
+
+test('a disguised thief wears a helper face and the hint explains it', () => {
+  const faces = new Set(LEVEL4.helpers.map((help) => help.id));
+  const state = createMatch(LEVEL4, { intro: false, quiet: true });
+  assert.equal(startWave(state, LEVEL4), true);
+  let spawned = null;
+  for (let i = 0; i < 40 && !spawned; i++) {
+    step(state, LEVEL4, 0.05);
+    spawned = state.enemies.find((enemy) => enemy.cloak);
+  }
+  assert.ok(spawned);
+  assert.equal(spawned.revealed, false);
+  assert.ok(faces.has(spawned.look), spawned.look);
+  assert.equal(state.cloakHint.text, '有人伪装成伙伴混进来了！带小女孩走过去让他们现形');
+  assert.equal(state.enemyTip, null);
 });
 
 test('helpers on every level attack without the hero moving', () => {
@@ -1139,7 +1159,7 @@ test('placing, upgrading, and skills emit their sounds', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v58/);
+  assert.match(sw, /xingzhu-escape-v59/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

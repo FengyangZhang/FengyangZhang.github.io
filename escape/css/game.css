@@ -338,6 +338,13 @@ html, body {
   gap: 8px;
   text-align: left;
 }
+.toast.cloak {
+  right: 84px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+}
 .toast.enemy p, .popover p { margin: 0; line-height: 1.35; }
 .popover {
   position: absolute;

@@ -78,6 +78,7 @@ export function createUI(root) {
       info: model.info ? model.info.kind + model.info.id : '',
       enemyTip: model.state?.enemyTip?.type || '',
       guide: model.state?.guide ? 1 : 0,
+      cloak: model.state?.cloakHint?.text || '',
       skill: (model.state?.skill || '') + ':' + Math.ceil((model.state?.skillLeft || 0) * 10),
       rage: (model.state?.rage || '') + ':' + Math.ceil((model.state?.rageLeft || 0) * 10),
       unlock: model.state?.unlock ? model.state.unlock.name + Math.ceil(model.state.unlock.life) : '',
@@ -96,7 +97,7 @@ function view(model) {
   const state = model.state;
   const level = model.level;
   if (state?.phase === 'won' && campaignEnding(level)) return finale(model);
-  return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state);
+  return hud(model) + banner(state) + guide(state, level) + cloakHint(state) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state);
 }
 
 function cheerLayer(level) {
@@ -182,9 +183,14 @@ function unlockCard(state) {
 }
 
 function guide(state, level) {
-  if (!state.guide || state.enemyTip) return '';
+  if (!state.guide || state.enemyTip || state.cloakHint) return '';
   const lines = level.guide || ['点地板让她走过去，她会自己扔积木', '点木头台子放帮手'];
   return '<div class="toast guide">' + lines.map(esc).join('<br>') + '</div>';
+}
+
+function cloakHint(state) {
+  if (!state?.cloakHint) return '';
+  return '<div class="toast cloak">' + esc(state.cloakHint.text) + '</div>';
 }
 
 function enemyToast(level, state) {

@@ -725,6 +725,30 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.beginPath();
       ctx.arc(fx.x, fx.y, Math.max(6, fx.r * (1 - fx.life / 0.35)), 0, Math.PI * 2);
       ctx.stroke();
+    } else if (fx.kind === 'unveil') {
+      const span = fx.max || 0.72;
+      const k = 1 - fx.life / span;
+      const alpha = Math.max(0, 1 - k * 0.7);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(fx.x, fx.y - k * 8);
+      ctx.fillStyle = '#fff8ee';
+      ctx.fillRect(-12, -6, 14, 9);
+      ctx.fillRect(-2, -12, 12, 10);
+      ctx.fillRect(6, -3, 9, 8);
+      ctx.fillStyle = '#efe4d2';
+      ctx.fillRect(-7, -1, 7, 6);
+      ctx.fillStyle = '#ffe14a';
+      ctx.fillRect(-14, -10, 3, 3);
+      ctx.fillRect(12, -8, 3, 3);
+      ctx.fillRect(-2, -16, 2, 2);
+      ctx.font = '14px Fusion Pixel, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#6b4228';
+      ctx.fillText('现形！', 1, -18);
+      ctx.fillStyle = '#fff6e4';
+      ctx.fillText('现形！', 0, -19);
+      ctx.restore();
     } else if (fx.kind === 'puff' || fx.kind === 'smoke') {
       const rise = (0.8 - fx.life) * 10;
       ctx.fillStyle = 'rgba(90, 90, 90, 0.55)';
@@ -973,17 +997,20 @@ function drawHelper(ctx, state, tower, slot, help, level) {
 }
 
 function drawEnemy(ctx, enemy, at, tile, time) {
+  const disguised = !!(enemy.cloak && !enemy.revealed);
   const look = enemy.look || enemy.type;
   const img = sheets[look];
   const height = DRAW_H[look] || (enemy.boss ? tile * 2.6 : tile * 1.6);
   const width = ready(img) ? spriteWidth(img, height) : height;
   const floatY = enemy.air ? 8 + Math.sin(time * 7 + enemy.id) * 2 : 0;
   const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 2 : 0;
-  const foot = at.y + tile * 0.42 - floatY - dance;
+  const sway = disguised ? Math.sin(time * 5 + enemy.id) * 1.4 : 0;
+  const sneak = disguised ? Math.abs(Math.sin(time * 7 + enemy.id)) * 1.2 : 0;
+  const foot = at.y + tile * 0.42 - floatY - dance - sneak;
   const kick = enemy.flash > 0 ? 2 : 0;
   groundShadow(ctx, at.x, at.y + tile * 0.42, width);
   ctx.save();
-  ctx.translate(at.x + kick, foot);
+  ctx.translate(at.x + kick + sway, foot);
   if (enemy.flash > 0) ctx.scale(1.12, 0.88);
   if (ready(img)) paintSprite(ctx, img, height);
   if (enemy.flash > 0) {
@@ -997,11 +1024,11 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillRect(at.x - 16, foot - height * 0.3, 5, 2);
     ctx.fillRect(at.x + 8, foot - height * 0.55, 4, 2);
   }
-  if (enemy.cloak && !enemy.revealed) {
-    ctx.fillStyle = '#2a241c';
-    ctx.font = '11px Fusion Pixel, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('?', at.x, foot - height - 6);
+  if (disguised) {
+    const eye = Math.sin(time * 9 + enemy.id) > 0.35 ? 1 : 0;
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(at.x - 3 + eye, foot - height * 0.72, 1, 1);
+    ctx.fillRect(at.x + 2 + eye, foot - height * 0.72, 1, 1);
   }
   if (enemy.slow < 0.95) {
     ctx.fillStyle = '#7eb6e8';
@@ -1033,7 +1060,7 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#c04030';
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
-  hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
+  if (!disguised) hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
 }
 
 /** Five ages, four painted frames each, on a dark ground. */

@@ -44,11 +44,13 @@ function enemiesInRange(level, state, x, y, range) {
   return found.map((item) => item.enemy);
 }
 
-function revealEnemy(enemy) {
+function revealEnemy(state, level, enemy) {
   if (!enemy.cloak || enemy.revealed) return false;
   enemy.revealed = true;
   enemy.look = enemy.realLook || enemy.look;
-  enemy.flash = 0.16;
+  enemy.flash = 0.22;
+  const at = enemyPos(level, enemy);
+  pushFx(state, { kind: 'unveil', x: at.x, y: at.y - 14, life: 0.72, max: 0.72 });
   return true;
 }
 
@@ -56,9 +58,18 @@ function revealNear(state, level, x, y, range) {
   for (const enemy of state.enemies) {
     if (!enemy.cloak || enemy.revealed) continue;
     const at = enemyPos(level, enemy);
-    if (hypot(x, y, at.x, at.y) <= range) revealEnemy(enemy);
+    if (hypot(x, y, at.x, at.y) <= range) revealEnemy(state, level, enemy);
   }
 }
+
+/** A cloaked thief borrows one real helper's face for this level. */
+function helperDisguise(level) {
+  const faces = (level.helpers || []).map((help) => help.id).filter(Boolean);
+  if (!faces.length) return null;
+  return faces[Math.floor(Math.random() * faces.length)];
+}
+
+const CLOAK_HINT = '有人伪装成伙伴混进来了！带小女孩走过去让他们现形';
 
 /** Attack-rate multiplier from 好朋友 standing near this slot. 1.25 means 25% faster. */
 export function towerHaste(state, level, slot) {
@@ -231,7 +242,7 @@ function spawnEnemy(state, level, type, dist) {
     cloak: !!def.cloak,
     revealed: false,
     realLook: def.look || type,
-    look: def.cloak ? (def.disguise || def.look || type) : (def.look || type),
+    look: def.cloak ? (helperDisguise(level) || def.disguise || def.look || type) : (def.look || type),
     summons: 0,
     holdImmune: 0,
     burst: 0,
@@ -245,7 +256,10 @@ function spawnEnemy(state, level, type, dist) {
   }
   if (!state.met[type]) {
     state.met[type] = true;
-    if (!state.seenName[def.name]) {
+    if (def.cloak && !state.cloakTold) {
+      state.cloakTold = true;
+      state.cloakHint = { text: CLOAK_HINT, life: 5 };
+    } else if (!state.seenName[def.name]) {
       state.seenName[def.name] = true;
       state.enemyTip = { type, life: 3.6 };
     }
@@ -690,6 +704,10 @@ export function step(state, level, dt) {
     state.enemyTip.life -= dt;
     if (state.enemyTip.life <= 0) state.enemyTip = null;
   }
+  if (state.cloakHint) {
+    state.cloakHint.life -= dt;
+    if (state.cloakHint.life <= 0) state.cloakHint = null;
+  }
   state.shake = Math.max(0, state.shake - dt);
   for (const fx of state.fx) {
     fx.life -= dt;
@@ -779,8 +797,8 @@ export function step(state, level, dt) {
     pushFx(state, { kind: 'num', x: home.x, y: home.y - 28, text: '开会', life: 0.8 });
   }
 
-  // Her attack range, not a tiny halo. She starts well off the path on level 4.
-  revealNear(state, level, state.hero.x, state.hero.y, level.hero.range);
+  // Only her small halo unveils a disguise. 闺蜜 does the same from her slot.
+  revealNear(state, level, state.hero.x, state.hero.y, 36);
   for (const tower of state.towers) {
     const stats = helperDef(level, tower);
     const slot = level.slots.find((item) => item.id === tower.slotId);
@@ -790,9 +808,7 @@ export function step(state, level, dt) {
     tower.pose = Math.max(0, (tower.pose || 0) - dt);
     if (tower.land) tower.land = Math.max(0, tower.land - dt);
     if (tower.mute > 0) continue;
-    // A disguise drops as soon as any helper can reach it. Wave 1 is all cloaked,
-    // and the girl begins out of range, so waiting on her walk left every tower idle.
-    revealNear(state, level, slot.x, slot.y, stats.range);
+    if (stats.reveal) revealNear(state, level, slot.x, slot.y, stats.range);
     if (stats.kind === 'cheer') {
       if (tower.cool <= 0 && stats.damage > 0) {
         const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
