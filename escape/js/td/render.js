@@ -166,14 +166,13 @@ function drawStar(ctx, cx, cy, r, color) {
 }
 
 const BAY_LABELS = [
-  ['San Francisco', 28, 214],
-  ['SFO', 118, 258],
-  ['Menlo Park', 48, 360],
-  ['Palo Alto', 52, 430],
-  ['Mountain View', 96, 490],
-  ['Oakland', 168, 118],
-  ['家 · Santa Clara', 142, 548],
-  ['280', 36, 320],
+  ['San Francisco', 36, 210],
+  ['SFO', 200, 230],
+  ['Menlo Park', 230, 300],
+  ['Palo Alto', 70, 430],
+  ['Mountain View', 90, 500],
+  ['家 · Santa Clara', 150, 560],
+  ['280', 28, 340],
 ];
 
 /** Level 5 uses the same playfield insets as the other levels. The finale still opens full-bleed. */
@@ -183,11 +182,11 @@ export function playfieldInsets(levelId, top, bottom, celebrating) {
 }
 
 const LANDMARKS = [
-  // Same painted campuses as before, large enough to read on a phone.
-  { key: 'landmarkAsana', x: 62, y: 196, h: 72 },
-  { key: 'landmarkMeta', x: 128, y: 392, h: 104 },
-  { key: 'landmarkVmware', x: 148, y: 478, h: 100 },
-  { key: 'landmarkGoogle', x: 196, y: 548, h: 104 },
+  // v65-scale campuses, sitting in the bends so the cake stays clear of them.
+  { key: 'landmarkAsana', x: 58, y: 188, h: 80 },
+  { key: 'landmarkMeta', x: 268, y: 348, h: 112 },
+  { key: 'landmarkVmware', x: 118, y: 468, h: 104 },
+  { key: 'landmarkGoogle', x: 230, y: 500, h: 100 },
 ];
 
 function bleedMapEdges(ctx, mapImg, level) {
