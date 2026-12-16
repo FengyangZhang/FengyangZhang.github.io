@@ -44,11 +44,30 @@ function enemiesInRange(level, state, x, y, range) {
   return found.map((item) => item.enemy);
 }
 
-function revealEnemy(enemy) {
+function revealEnemy(state, level, enemy) {
   if (!enemy.cloak || enemy.revealed) return false;
   enemy.revealed = true;
   enemy.look = enemy.realLook || enemy.look;
-  enemy.flash = 0.16;
+  const short = !!state.reduceMotion;
+  enemy.flash = short ? 0.16 : 0.32;
+  enemy.pop = short ? 0.16 : 0.32;
+  enemy.popMax = enemy.pop;
+  const at = enemyPos(level, enemy);
+  const life = short ? 0.4 : 0.95;
+  const count = short ? 3 : 6;
+  const stars = [];
+  for (let i = 0; i < count; i++) {
+    stars.push({ ang: (Math.PI * 2 * i) / count + 0.5, dist: short ? 14 : 30 });
+  }
+  pushFx(state, {
+    kind: 'unveil',
+    x: at.x,
+    y: at.y - 18,
+    life,
+    max: life,
+    stars,
+    short,
+  });
   return true;
 }
 
@@ -56,9 +75,18 @@ function revealNear(state, level, x, y, range) {
   for (const enemy of state.enemies) {
     if (!enemy.cloak || enemy.revealed) continue;
     const at = enemyPos(level, enemy);
-    if (hypot(x, y, at.x, at.y) <= range) revealEnemy(enemy);
+    if (hypot(x, y, at.x, at.y) <= range) revealEnemy(state, level, enemy);
   }
 }
+
+/** A cloaked thief borrows one real helper's face for this level. */
+function helperDisguise(level) {
+  const faces = (level.helpers || []).map((help) => help.id).filter(Boolean);
+  if (!faces.length) return null;
+  return faces[Math.floor(Math.random() * faces.length)];
+}
+
+const CLOAK_HINT = '有人伪装成伙伴混进来了！带小女孩走过去让他们现形';
 
 /** Attack-rate multiplier from 好朋友 standing near this slot. 1.25 means 25% faster. */
 export function towerHaste(state, level, slot) {
@@ -114,6 +142,31 @@ function heroTargets(level, state) {
     if (second) targets.push(second);
   }
   return targets;
+}
+
+/** Stars, hearts, and a few candle flames. The last level gets a bigger handful. */
+function spawnCheer(state, level) {
+  const finale = level.id === 'age32';
+  const short = !!state.reduceMotion;
+  const life = short ? 0.5 : (finale ? 2.4 : 2.0);
+  const count = short ? 8 : (finale ? 40 : 18);
+  const colors = finale
+    ? ['#f3a0b4', '#f2c14e', '#fff6d0', '#e07a68', '#7eb6e8', '#ffd0e0']
+    : ['#f2c14e', '#e07a68', '#fff6d0', '#7eb6e8', '#f3a0b4'];
+  const shapes = finale ? ['heart', 'star', 'flame'] : ['star', 'heart'];
+  for (let i = 0; i < count; i++) {
+    pushFx(state, {
+      kind: 'party',
+      shape: shapes[i % shapes.length],
+      color: colors[i % colors.length],
+      x: Math.random() * level.mapW,
+      y: Math.random() * level.mapH * 0.55 - 24,
+      vx: Math.random() * 36 - 18,
+      vy: 28 + Math.random() * 46,
+      life,
+      max: life,
+    });
+  }
 }
 
 function pushFx(state, fx) {
@@ -206,7 +259,7 @@ function spawnEnemy(state, level, type, dist) {
     cloak: !!def.cloak,
     revealed: false,
     realLook: def.look || type,
-    look: def.cloak ? (def.disguise || def.look || type) : (def.look || type),
+    look: def.cloak ? (helperDisguise(level) || def.disguise || def.look || type) : (def.look || type),
     summons: 0,
     holdImmune: 0,
     burst: 0,
@@ -220,7 +273,10 @@ function spawnEnemy(state, level, type, dist) {
   }
   if (!state.met[type]) {
     state.met[type] = true;
-    if (!state.seenName[def.name]) {
+    if (def.cloak && !state.cloakTold) {
+      state.cloakTold = true;
+      state.cloakHint = { text: CLOAK_HINT, life: 5 };
+    } else if (!state.seenName[def.name]) {
       state.seenName[def.name] = true;
       state.enemyTip = { type, life: 3.6 };
     }
@@ -665,6 +721,10 @@ export function step(state, level, dt) {
     state.enemyTip.life -= dt;
     if (state.enemyTip.life <= 0) state.enemyTip = null;
   }
+  if (state.cloakHint) {
+    state.cloakHint.life -= dt;
+    if (state.cloakHint.life <= 0) state.cloakHint = null;
+  }
   state.shake = Math.max(0, state.shake - dt);
   for (const fx of state.fx) {
     fx.life -= dt;
@@ -702,6 +762,7 @@ export function step(state, level, dt) {
   }
   for (const enemy of state.enemies) {
     enemy.flash = Math.max(0, enemy.flash - dt);
+    if (enemy.pop) enemy.pop = Math.max(0, enemy.pop - dt);
     const wasHeld = enemy.stun > 0;
     enemy.stun = Math.max(0, enemy.stun - dt);
     enemy.rope = Math.max(0, (enemy.rope || 0) - dt);
@@ -754,6 +815,7 @@ export function step(state, level, dt) {
     pushFx(state, { kind: 'num', x: home.x, y: home.y - 28, text: '开会', life: 0.8 });
   }
 
+  // Only her small halo unveils a disguise. 闺蜜 does the same from her slot.
   revealNear(state, level, state.hero.x, state.hero.y, 36);
   for (const tower of state.towers) {
     const stats = helperDef(level, tower);
@@ -958,6 +1020,7 @@ export function step(state, level, dt) {
       state.phase = 'won';
       state.wonAt = state.time;
       state.countdown = null;
+      spawnCheer(state, level);
       state.events.push({ type: level.id === 'age32' ? 'fanfare' : 'cheer' });
     } else {
       state.phase = 'build';

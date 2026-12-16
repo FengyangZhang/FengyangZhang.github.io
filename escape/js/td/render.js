@@ -454,6 +454,18 @@ function drawGirlProjectile(ctx, shot, sy) {
   ctx.restore();
 }
 
+function cheerHop(state) {
+  if (state.phase !== 'won') return 0;
+  const t = state.time - (state.wonAt || 0);
+  const dur = state.reduceMotion ? 0.45 : 2.1;
+  if (t < 0 || t > dur) return 0;
+  const hops = state.reduceMotion ? 1 : 3;
+  const u = (t / dur) * hops;
+  const phase = u - Math.floor(u);
+  const big = state.levelId === 'age32' ? 16 : 11;
+  return Math.sin(phase * Math.PI) * (state.reduceMotion ? 5 : big);
+}
+
 function drawHero(ctx, state, level, showRange) {
   const sheet = sheets[level.heroSprite || 'hero'];
   const hero = state.hero;
@@ -510,9 +522,10 @@ function drawHero(ctx, state, level, showRange) {
     const dh = HERO_H[sprite] || HERO_H.toddler;
     const dw = spriteWidth(sheet, dh);
     const bob = frame < 0 && hero.dest ? Math.sin(state.time * 12) * 1 : 0;
+    const hop = cheerHop(state);
     groundShadow(ctx, hero.x, hero.y + 1, dw);
     ctx.save();
-    ctx.translate(hero.x, hero.y + 1 - bob);
+    ctx.translate(hero.x, hero.y + 1 - bob - hop);
     if (hero.facing === 'left') ctx.scale(-1, 1);
     if (frame >= 0 && ready(attack)) paintAttackFrame(ctx, attack, dh, meta, frame);
     else paintSprite(ctx, sheet, dh);
@@ -527,6 +540,7 @@ function drawHero(ctx, state, level, showRange) {
   const frameH = 30;
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
+  const hop = cheerHop(state);
   groundShadow(ctx, hero.x, hero.y + 1, frameW);
   ctx.drawImage(
     sheet,
@@ -535,7 +549,7 @@ function drawHero(ctx, state, level, showRange) {
     frameW,
     frameH,
     hero.x - frameW / 2 + lean,
-    hero.y - frameH + 1,
+    hero.y - frameH + 1 - hop,
     frameW,
     frameH,
   );
@@ -711,11 +725,66 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.beginPath();
       ctx.arc(fx.x, fx.y, Math.max(6, fx.r * (1 - fx.life / 0.35)), 0, Math.PI * 2);
       ctx.stroke();
+    } else if (fx.kind === 'unveil') {
+      const span = fx.max || 0.95;
+      const k = Math.max(0, Math.min(1, 1 - fx.life / span));
+      const alpha = k < 0.08 ? k / 0.08 : (k > 0.7 ? (1 - k) / 0.3 : 1);
+      const s = fx.short ? 16 : 32;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(fx.x, fx.y - k * (fx.short ? 4 : 10));
+      ctx.fillStyle = '#fff8ee';
+      ctx.fillRect(-s, -s * 0.35, s * 1.35, s * 0.75);
+      ctx.fillRect(-s * 0.15, -s * 0.9, s * 1.2, s * 0.8);
+      ctx.fillRect(s * 0.4, -s * 0.15, s * 0.95, s * 0.7);
+      ctx.fillRect(-s * 0.85, -s * 0.05, s * 0.7, s * 0.55);
+      ctx.fillStyle = '#efe4d2';
+      ctx.fillRect(-s * 0.4, -s * 0.1, s * 0.75, s * 0.45);
+      ctx.fillStyle = '#e4d5be';
+      ctx.fillRect(s * 0.1, -s * 0.5, s * 0.6, s * 0.4);
+      for (const star of fx.stars || []) {
+        const d = star.dist * (0.2 + k * 0.9);
+        const sx = Math.cos(star.ang) * d;
+        const sy = Math.sin(star.ang) * d;
+        ctx.fillStyle = '#ffe14a';
+        ctx.fillRect(sx - 1, sy - 5, 2, 10);
+        ctx.fillRect(sx - 5, sy - 1, 10, 2);
+        ctx.fillStyle = '#fff6d0';
+        ctx.fillRect(sx - 1, sy - 1, 3, 3);
+      }
+      const labelY = -s - 6 - k * (fx.short ? 4 : 18);
+      ctx.font = (fx.short ? 16 : 22) + 'px Fusion Pixel, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = fx.short ? 3 : 5;
+      ctx.strokeStyle = '#3a2418';
+      ctx.strokeText('现形！', 0, labelY);
+      ctx.fillStyle = '#fff6e4';
+      ctx.fillText('现形！', 0, labelY);
+      ctx.restore();
     } else if (fx.kind === 'puff' || fx.kind === 'smoke') {
       const rise = (0.8 - fx.life) * 10;
       ctx.fillStyle = 'rgba(90, 90, 90, 0.55)';
       ctx.fillRect(fx.x - 2, fx.y - rise, 4, 3);
       ctx.fillRect(fx.x + 2, fx.y - rise - 4, 3, 3);
+    } else if (fx.kind === 'party') {
+      const fade = Math.max(0, Math.min(1, fx.life / (fx.max || 2)));
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(fx.x, fx.y);
+      ctx.fillStyle = fx.color || '#ffe14a';
+      if (fx.shape === 'heart') {
+        ctx.fillRect(-4, -2, 4, 4);
+        ctx.fillRect(0, -2, 4, 4);
+        ctx.fillRect(-2, 2, 4, 4);
+      } else if (fx.shape === 'flame') {
+        ctx.fillRect(-2, 0, 4, 6);
+        ctx.fillStyle = '#fff6d0';
+        ctx.fillRect(-1, -3, 2, 3);
+      } else {
+        ctx.fillRect(-1, -5, 2, 10);
+        ctx.fillRect(-5, -1, 10, 2);
+      }
+      ctx.restore();
     } else if (fx.kind === 'crumb') {
       ctx.fillStyle = fx.color || '#e2b15c';
       ctx.fillRect(Math.round(fx.x), Math.round(fx.y), 2, 2);
@@ -940,22 +1009,33 @@ function drawHelper(ctx, state, tower, slot, help, level) {
 }
 
 function drawEnemy(ctx, enemy, at, tile, time) {
+  const disguised = !!(enemy.cloak && !enemy.revealed);
   const look = enemy.look || enemy.type;
   const img = sheets[look];
   const height = DRAW_H[look] || (enemy.boss ? tile * 2.6 : tile * 1.6);
   const width = ready(img) ? spriteWidth(img, height) : height;
   const floatY = enemy.air ? 8 + Math.sin(time * 7 + enemy.id) * 2 : 0;
   const dance = enemy.boss ? Math.abs(Math.sin(time * 5)) * 2 : 0;
-  const foot = at.y + tile * 0.42 - floatY - dance;
+  const sway = disguised ? Math.sin(time * 5 + enemy.id) * 1.4 : 0;
+  const sneak = disguised ? Math.abs(Math.sin(time * 7 + enemy.id)) * 1.2 : 0;
+  const foot = at.y + tile * 0.42 - floatY - dance - sneak;
   const kick = enemy.flash > 0 ? 2 : 0;
   groundShadow(ctx, at.x, at.y + tile * 0.42, width);
   ctx.save();
-  ctx.translate(at.x + kick, foot);
-  if (enemy.flash > 0) ctx.scale(1.12, 0.88);
+  ctx.translate(at.x + kick + sway, foot);
+  if ((enemy.pop || 0) > 0) {
+    const u = Math.min(1, enemy.pop / (enemy.popMax || 0.32));
+    const pop = 1 + ((enemy.popMax || 0.32) > 0.2 ? 0.45 : 0.16) * u;
+    ctx.translate(0, -height * 0.5);
+    ctx.scale(pop, pop);
+    ctx.translate(0, height * 0.5);
+  } else if (enemy.flash > 0) {
+    ctx.scale(1.12, 0.88);
+  }
   if (ready(img)) paintSprite(ctx, img, height);
   if (enemy.flash > 0) {
-    ctx.fillStyle = 'rgba(255, 246, 230, 0.55)';
-    ctx.fillRect(-width * 0.4, -height * 0.82, width * 0.8, height * 0.62);
+    ctx.fillStyle = 'rgba(255, 246, 230, ' + ((enemy.pop || 0) > 0 ? '0.78' : '0.55') + ')';
+    ctx.fillRect(-width * 0.45, -height * 0.92, width * 0.9, height * 0.84);
   }
   ctx.restore();
   if ((enemy.burst || 0) > 0) {
@@ -964,11 +1044,11 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillRect(at.x - 16, foot - height * 0.3, 5, 2);
     ctx.fillRect(at.x + 8, foot - height * 0.55, 4, 2);
   }
-  if (enemy.cloak && !enemy.revealed) {
-    ctx.fillStyle = '#2a241c';
-    ctx.font = '11px Fusion Pixel, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('?', at.x, foot - height - 6);
+  if (disguised) {
+    const eye = Math.sin(time * 9 + enemy.id) > 0.35 ? 1 : 0;
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(at.x - 3 + eye, foot - height * 0.72, 1, 1);
+    ctx.fillRect(at.x + 2 + eye, foot - height * 0.72, 1, 1);
   }
   if (enemy.slow < 0.95) {
     ctx.fillStyle = '#7eb6e8';
@@ -1000,7 +1080,7 @@ function drawEnemy(ctx, enemy, at, tile, time) {
     ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#c04030';
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
   }
-  hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
+  if (!disguised) hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
 }
 
 /** Five ages, four painted frames each, on a dark ground. */

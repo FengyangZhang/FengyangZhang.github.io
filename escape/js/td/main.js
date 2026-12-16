@@ -272,6 +272,12 @@ function pickSlot(map) {
   return best;
 }
 
+function closePanel() {
+  if (!selected) return;
+  selected = null;
+  armed = null;
+}
+
 canvas.addEventListener('pointerdown', (event) => {
   if (screen !== 'play' || !state || state.phase === 'intro' || state.phase === 'won' || state.phase === 'lost') return;
   audio.unlock();
@@ -283,11 +289,15 @@ canvas.addEventListener('pointerdown', (event) => {
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, slot: !!slot, hero: onHero, map, inspect: !!(foe && !slot) };
   if (foe && !slot) {
     info = { kind: 'enemy', id: foe.type };
+    closePanel();
     refresh();
     return;
   }
-  if (onHero && !slot) selected = 'hero';
-  if (!slot) moveHero(state, level, map.x, map.y);
+  if (!slot) {
+    selected = onHero ? 'hero' : null;
+    if (!onHero) armed = null;
+    moveHero(state, level, map.x, map.y);
+  }
 });
 
 canvas.addEventListener('pointermove', (event) => {
@@ -313,6 +323,7 @@ canvas.addEventListener('pointerup', (event) => {
 
 let hold = null;
 app.addEventListener('pointerdown', (event) => {
+  if (screen === 'play' && state && !event.target.closest('.dock')) closePanel();
   const card = event.target.closest('.helper');
   if (!card) return;
   const id = card.querySelector('[data-id]')?.dataset.id;
@@ -351,7 +362,10 @@ function frame(now) {
     state.unlock.life -= dt;
     if (state.unlock.life <= 0) state.unlock = null;
   }
-  if (state && state.phase !== 'intro') step(state, level, dt);
+  if (state) {
+    state.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (state.phase !== 'intro') step(state, level, dt);
+  }
   rewardIfWon();
   playEvents();
   const hud = document.querySelector('.hud');
