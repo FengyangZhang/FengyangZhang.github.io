@@ -169,7 +169,7 @@ const BAY_LABELS = [
   ['Stanford', 6, 292],
   ['Apple', 162, 314],
   ['San Jose', 248, 252],
-  ['Asana', 124, 618],
+  ['Asana', 174, 546],
   ['280', 308, 360],
 ];
 
@@ -180,10 +180,11 @@ export function playfieldInsets(levelId, top, bottom, celebrating) {
 }
 
 const LANDMARKS = [
-  { key: 'landmarkGoogle', x: 50, y: 458, h: 100 },
-  { key: 'landmarkMeta', x: 46, y: 588, h: 100 },
-  { key: 'landmarkVmware', x: 322, y: 596, h: 100 },
-  { key: 'landmarkAsana', x: 206, y: 632, h: 66 },
+  // Taller sprites keep the buildings the same size and hang the plaza signs in front.
+  { key: 'landmarkGoogle', x: 50, y: 482, h: 124 },
+  { key: 'landmarkMeta', x: 46, y: 608, h: 120 },
+  { key: 'landmarkVmware', x: 322, y: 604, h: 117 },
+  { key: 'landmarkAsana', x: 206, y: 598, h: 66 },
 ];
 
 function bleedMapEdges(ctx, mapImg, level) {
