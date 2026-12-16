@@ -182,7 +182,7 @@ export function playfieldInsets(levelId, top, bottom, celebrating) {
 const LANDMARKS = [
   { key: 'landmarkGoogle', x: 50, y: 458, h: 100 },
   { key: 'landmarkMeta', x: 46, y: 588, h: 100 },
-  { key: 'landmarkVmware', x: 316, y: 588, h: 100 },
+  { key: 'landmarkVmware', x: 322, y: 596, h: 100 },
   { key: 'landmarkAsana', x: 206, y: 632, h: 66 },
 ];
 
