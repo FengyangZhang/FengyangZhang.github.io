@@ -71,6 +71,9 @@ export function loadArt() {
     cut: 'sprites/td/cut.png',
     exam: 'sprites/td/exam.png',
     map5: 'sprites/td/map5.png',
+    landmarkGoogle: 'sprites/td/landmark-google.png',
+    landmarkMeta: 'sprites/td/landmark-meta.png',
+    landmarkVmware: 'sprites/td/landmark-vmware.png',
     girl32: 'sprites/td/girl32.png',
     toddlerAtk: 'sprites/td/toddler-attack.png',
     girl4Atk: 'sprites/td/girl4-attack.png',
@@ -162,15 +165,41 @@ function drawStar(ctx, cx, cy, r, color) {
 
 const BAY_LABELS = [
   ['SF', 8, 234],
-  ['Stanford', 6, 352],
-  ['Google', 14, 400],
-  ['Meta', 18, 452],
+  ['Stanford', 6, 292],
   ['Apple', 162, 314],
   ['San Jose', 248, 252],
-  ['VMware', 250, 428],
-  ['Asana', 250, 462],
+  ['Asana', 318, 520],
   ['280', 308, 360],
 ];
+
+/** Level 5 uses the same playfield insets as the other levels. The finale still opens full-bleed. */
+export function playfieldInsets(levelId, top, bottom, celebrating) {
+  if (celebrating && levelId === 'age32') return { top: 0, bottom: 0 };
+  return { top, bottom };
+}
+
+const LANDMARKS = [
+  { key: 'landmarkGoogle', x: 48, y: 378, h: 68 },
+  { key: 'landmarkMeta', x: 46, y: 492, h: 74 },
+  { key: 'landmarkVmware', x: 286, y: 494, h: 76 },
+];
+
+function bleedMapEdges(ctx, mapImg, level) {
+  const bleed = 28;
+  ctx.drawImage(mapImg, 0, 0, 1, level.mapH, -bleed, 0, bleed, level.mapH);
+  ctx.drawImage(mapImg, level.mapW - 1, 0, 1, level.mapH, level.mapW, 0, bleed, level.mapH);
+}
+
+function drawLandmarks(ctx) {
+  for (const mark of LANDMARKS) {
+    const img = sheets[mark.key];
+    if (!ready(img)) continue;
+    ctx.save();
+    ctx.translate(mark.x, mark.y);
+    paintSprite(ctx, img, mark.h);
+    ctx.restore();
+  }
+}
 
 function drawBayLabels(ctx) {
   ctx.font = '8px Fusion Pixel, sans-serif';
@@ -574,11 +603,16 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   ctx.imageSmoothingEnabled = false;
 
   const mapImg = sheets[level.mapKey || 'map'];
-  if (ready(mapImg)) ctx.drawImage(mapImg, 0, 0, level.mapW, level.mapH);
+  if (ready(mapImg)) {
+    ctx.drawImage(mapImg, 0, 0, level.mapW, level.mapH);
+    if (level.id === 'age32') bleedMapEdges(ctx, mapImg, level);
+  }
   else {
     ctx.fillStyle = '#c4a06a';
     ctx.fillRect(0, 0, level.mapW, level.mapH);
   }
+  if (level.id === 'age32') drawLandmarks(ctx);
+
   if (level.id === 'age16') {
     ctx.fillStyle = '#143028';
     ctx.fillRect(28, 146, 46, 18);
