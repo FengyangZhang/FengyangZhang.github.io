@@ -168,10 +168,10 @@ function drawStar(ctx, cx, cy, r, color) {
 const BAY_LABELS = [
   ['San Francisco', 36, 210],
   ['SFO', 200, 230],
-  ['Menlo Park', 230, 300],
-  ['Palo Alto', 70, 430],
+  ['Menlo Park', 224, 266],
+  ['Palo Alto', 98, 312],
   ['Mountain View', 90, 500],
-  ['家 · Santa Clara', 150, 560],
+  ['家 · Santa Clara', 188, 616],
   ['280', 28, 340],
 ];
 
@@ -185,7 +185,7 @@ const LANDMARKS = [
   // v65-scale campuses, sitting in the bends so the cake stays clear of them.
   { key: 'landmarkAsana', x: 58, y: 188, h: 80 },
   { key: 'landmarkMeta', x: 268, y: 348, h: 112 },
-  { key: 'landmarkVmware', x: 118, y: 468, h: 104 },
+  { key: 'landmarkVmware', x: 104, y: 444, h: 104 },
   { key: 'landmarkGoogle', x: 230, y: 500, h: 100 },
 ];
 

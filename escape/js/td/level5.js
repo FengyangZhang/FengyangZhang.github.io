@@ -163,29 +163,33 @@ export const ROUTE5 = [
   { x: 256.9, y: 418 },
   { x: 268.7, y: 420 },
   { x: 279.6, y: 422 },
-  { x: 55.5, y: 424 },
-  { x: 327.7, y: 435 },
-  { x: 332.7, y: 440 },
-  { x: 329.5, y: 447 },
-  { x: 322.6, y: 451 },
-  { x: 315.3, y: 454 },
-  { x: 306.1, y: 457 },
-  { x: 299.1, y: 459 },
-  { x: 291.5, y: 461 },
-  { x: 283.5, y: 463 },
-  { x: 274.8, y: 465 },
-  { x: 265.7, y: 467 },
-  { x: 256.2, y: 469 },
-  { x: 246.9, y: 471 },
-  { x: 237.1, y: 473 },
-  { x: 227.1, y: 475 },
-  { x: 217.2, y: 477 },
-  { x: 207.4, y: 479 },
-  { x: 198.4, y: 481 },
-  { x: 189.0, y: 483 },
-  { x: 180.0, y: 485 },
-  { x: 171.5, y: 487 },
-  { x: 163.4, y: 489 },
+  { x: 289.8, y: 424 },
+  { x: 298.8, y: 426 },
+  { x: 306.8, y: 428 },
+  { x: 313.7, y: 430 },
+  { x: 322.4, y: 433 },
+  { x: 329.2, y: 436 },
+  { x: 333.0, y: 442 },
+  { x: 328.1, y: 448 },
+  { x: 320.4, y: 452 },
+  { x: 312.4, y: 455 },
+  { x: 302.7, y: 458 },
+  { x: 295.4, y: 460 },
+  { x: 287.6, y: 462 },
+  { x: 279.2, y: 464 },
+  { x: 270.3, y: 466 },
+  { x: 261.0, y: 468 },
+  { x: 251.4, y: 470 },
+  { x: 242.0, y: 472 },
+  { x: 232.1, y: 474 },
+  { x: 222.2, y: 476 },
+  { x: 212.3, y: 478 },
+  { x: 202.5, y: 480 },
+  { x: 193.7, y: 482 },
+  { x: 184.5, y: 484 },
+  { x: 175.7, y: 486 },
+  { x: 167.4, y: 488 },
+  { x: 160.4, y: 490 },
   { x: 153.3, y: 492 },
   { x: 143.8, y: 495 },
   { x: 136.0, y: 498 },
@@ -290,7 +294,14 @@ function laySlots(pathCells, walls) {
   return chosen.slice(0, 24).map((slot, index) => ({ id: letters[index], x: slot.x, y: slot.y }));
 }
 
-export const SLOTS5 = laySlots(cells, blocked);
+export const SLOTS5 = laySlots(cells, blocked).map((slot) => {
+  // Pads were sitting on the Google sign and the Meta Like hand.
+  if (slot.id === 'r') return { ...slot, x: 8, y: 23 };
+  if (slot.id === 't') return { ...slot, x: 14, y: 24 };
+  if (slot.id === 'j') return { ...slot, x: 7, y: 16 };
+  if (slot.id === 'i') return { ...slot, x: 5, y: 16 };
+  return slot;
+});
 
 export function level5Parts() {
   return {
