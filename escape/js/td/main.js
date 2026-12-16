@@ -2,6 +2,7 @@
 
 import { createAudio } from '../engine/audio.js';
 import { CAMPAIGN, GROW, getLevel } from './levels.js';
+import { jumpLitCount, levelFromQuery, noteSecretTap } from './jump.js';
 
 function litAtStart(progress, level) {
   const order = CAMPAIGN.map((item) => item.candle);
@@ -55,6 +56,9 @@ let info = null;
 let pointer = null;
 let suppressPlace = false;
 let mapView = { scale: 1, ox: 0, oy: 0 };
+let jumpTaps = [];
+let picker = false;
+let sessionLit = null;
 
 function resize() {
   view.w = window.innerWidth;
@@ -84,6 +88,8 @@ function refresh() {
     state,
     level,
     progress,
+    shownCandles: sessionLit != null ? sessionLit : progress.candles.length,
+    picker,
     selected,
     armed,
     info,
@@ -121,17 +127,30 @@ function finishGrow() {
   beginLevel(id);
 }
 
-function beginLevel(id) {
+function beginLevel(id, opts) {
   level = getLevel(id || 'age2');
   if (!level) return;
   if (previewingRage()) level = { ...level, id: 'age16' };
-  state = createMatch(level, { lit: litAtStart(progress, level) });
+  const jumped = opts && opts.lit != null;
+  sessionLit = jumped ? opts.lit : null;
+  state = createMatch(level, { lit: jumped ? opts.lit : litAtStart(progress, level) });
   if (state.unlock) audio.unlockChime();
   selected = null;
   armed = null;
   info = null;
+  picker = false;
   screen = 'play';
   refresh();
+}
+
+function jumpTo(id) {
+  const item = CAMPAIGN.find((entry) => entry.id === id && entry.implemented);
+  if (!item) return;
+  picker = false;
+  pendingLevel = null;
+  growSpec = null;
+  clearTimeout(growTimer);
+  beginLevel(item.id, { lit: jumpLitCount(item.id) });
 }
 
 function rewardIfWon() {
@@ -177,6 +196,16 @@ function playEvents() {
 
 window.addEventListener('pointerdown', () => audio.unlock(), { once: false });
 
+app.addEventListener('pointerdown', (event) => {
+  if (!event.target.closest('[data-secret]')) return;
+  event.preventDefault();
+  const noted = noteSecretTap(jumpTaps, performance.now());
+  jumpTaps = noted.taps;
+  if (!noted.open) return;
+  picker = true;
+  refresh();
+}, true);
+
 app.addEventListener('click', (event) => {
   const el = event.target.closest('[data-act]');
   if (!el) return;
@@ -196,6 +225,15 @@ app.addEventListener('click', (event) => {
     const id = el.dataset.id || 'age2';
     if (shouldGrow(id)) startGrow(id);
     else beginLevel(id);
+    return;
+  }
+  if (act === 'close-jump') {
+    picker = false;
+    refresh();
+    return;
+  }
+  if (act === 'jump') {
+    jumpTo(el.dataset.id);
     return;
   }
   if (!state) return;
@@ -411,6 +449,8 @@ function previewingRage() {
 }
 
 const params = new URLSearchParams(location.search);
+const linked = levelFromQuery(params.get('level'));
+if (linked) jumpTo(linked.id);
 if (params.has('dev')) {
   window.__game = {
     get state() { return state; },

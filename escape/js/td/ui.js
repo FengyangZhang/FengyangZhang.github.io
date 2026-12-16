@@ -74,6 +74,7 @@ export function createUI(root) {
       countdown: model.state?.countdown == null ? null : Math.ceil(model.state.countdown),
       sound: model.sound,
       progress: model.progress.candles.length,
+      picker: model.picker ? 1 : 0,
       boss: model.boss ? Math.round(model.boss.hp) : 0,
       info: model.info ? model.info.kind + model.info.id : '',
       enemyTip: model.state?.enemyTip?.type || '',
@@ -92,12 +93,21 @@ export function createUI(root) {
 }
 
 function view(model) {
-  if (model.screen === 'title') return title(model);
-  if (model.screen === 'grow') return growView(model);
+  const menu = model.picker ? jumpMenu() : '';
+  if (model.screen === 'title') return title(model) + menu;
+  if (model.screen === 'grow') return growView(model) + menu;
   const state = model.state;
   const level = model.level;
-  if (state?.phase === 'won' && campaignEnding(level)) return finale(model);
-  return hud(model) + banner(state) + guide(state, level) + cloakHint(state) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state);
+  if (state?.phase === 'won' && campaignEnding(level)) return finale(model) + menu;
+  return hud(model) + banner(state) + guide(state, level) + cloakHint(state) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state) + menu;
+}
+
+function jumpMenu() {
+  const buttons = CAMPAIGN.filter((level) => level.implemented).map((level) => (
+    '<button class="btn" data-act="jump" data-id="' + level.id + '">' + level.age + '岁</button>'
+  )).join('');
+  return '<div class="jump-menu"><h2>选关（测试）</h2>' + buttons +
+    '<button class="btn ghost" data-act="close-jump">关闭</button></div>';
 }
 
 function cheerLayer(level) {
@@ -207,8 +217,8 @@ function hud(model) {
   const waveNo = Math.min(state.wave + 1, model.level.waves.length);
   return (
     '<header class="hud">' +
-      '<div class="room"><b>' + esc(model.level.name) + '</b><span>' + esc(model.level.place || '守蛋糕') + '</span></div>' +
-      candles(model.progress.candles.length, CANDLE_TOTAL) +
+      '<button class="room" type="button" data-secret><b>' + esc(model.level.name) + '</b><span>' + esc(model.level.place || '守蛋糕') + '</span></button>' +
+      candles(model.shownCandles != null ? model.shownCandles : model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
     '</header>' +
     '<div class="status"><span id="coin-count">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
@@ -393,6 +403,7 @@ function title(model) {
   }).join('');
   return (
     '<div class="title">' +
+      '<button class="secret-spot" type="button" data-secret aria-label="测试"></button>' +
       '<div class="card">' +
         '<p class="eyebrow">五支生日蜡烛</p>' +
         '<h1>守住蛋糕</h1>' +
