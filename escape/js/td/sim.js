@@ -116,6 +116,31 @@ function heroTargets(level, state) {
   return targets;
 }
 
+/** Stars, hearts, and a few candle flames. The last level gets a bigger handful. */
+function spawnCheer(state, level) {
+  const finale = level.id === 'age32';
+  const short = !!state.reduceMotion;
+  const life = short ? 0.5 : (finale ? 2.4 : 2.0);
+  const count = short ? 8 : (finale ? 40 : 18);
+  const colors = finale
+    ? ['#f3a0b4', '#f2c14e', '#fff6d0', '#e07a68', '#7eb6e8', '#ffd0e0']
+    : ['#f2c14e', '#e07a68', '#fff6d0', '#7eb6e8', '#f3a0b4'];
+  const shapes = finale ? ['heart', 'star', 'flame'] : ['star', 'heart'];
+  for (let i = 0; i < count; i++) {
+    pushFx(state, {
+      kind: 'party',
+      shape: shapes[i % shapes.length],
+      color: colors[i % colors.length],
+      x: Math.random() * level.mapW,
+      y: Math.random() * level.mapH * 0.55 - 24,
+      vx: Math.random() * 36 - 18,
+      vy: 28 + Math.random() * 46,
+      life,
+      max: life,
+    });
+  }
+}
+
 function pushFx(state, fx) {
   if (state.quiet) return;
   state.fx.push(fx);
@@ -754,7 +779,8 @@ export function step(state, level, dt) {
     pushFx(state, { kind: 'num', x: home.x, y: home.y - 28, text: '开会', life: 0.8 });
   }
 
-  revealNear(state, level, state.hero.x, state.hero.y, 36);
+  // Her attack range, not a tiny halo. She starts well off the path on level 4.
+  revealNear(state, level, state.hero.x, state.hero.y, level.hero.range);
   for (const tower of state.towers) {
     const stats = helperDef(level, tower);
     const slot = level.slots.find((item) => item.id === tower.slotId);
@@ -764,7 +790,9 @@ export function step(state, level, dt) {
     tower.pose = Math.max(0, (tower.pose || 0) - dt);
     if (tower.land) tower.land = Math.max(0, tower.land - dt);
     if (tower.mute > 0) continue;
-    if (stats.reveal) revealNear(state, level, slot.x, slot.y, stats.range);
+    // A disguise drops as soon as any helper can reach it. Wave 1 is all cloaked,
+    // and the girl begins out of range, so waiting on her walk left every tower idle.
+    revealNear(state, level, slot.x, slot.y, stats.range);
     if (stats.kind === 'cheer') {
       if (tower.cool <= 0 && stats.damage > 0) {
         const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
@@ -958,6 +986,7 @@ export function step(state, level, dt) {
       state.phase = 'won';
       state.wonAt = state.time;
       state.countdown = null;
+      spawnCheer(state, level);
       state.events.push({ type: level.id === 'age32' ? 'fanfare' : 'cheer' });
     } else {
       state.phase = 'build';

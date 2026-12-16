@@ -479,11 +479,79 @@ html, body {
   border: 0;
   margin: 0 auto;
 }
-.confetti {
+.cheer {
   position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cheer-banner, .cheer-wish {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud-bottom, 72px) + 6px);
+  transform: translateX(-50%);
+  margin: 0;
+  color: #fff6e4;
+  background: #e07a68;
+  border: 3px solid #6b4228;
+  font-style: normal;
+  animation: cheer-pop 2.1s steps(5, end) both;
+}
+.cheer-banner {
+  padding: 2px 14px 4px;
+  font-size: 32px;
+}
+.cheer-wish {
+  top: calc(var(--hud-bottom, 72px) + 52px);
+  padding: 2px 10px;
+  font-size: 16px;
+  background: #f2c14e;
+  color: #3a2a1a;
+  animation-delay: 0.12s;
+}
+.cheer-big .cheer-banner { font-size: 40px; }
+.bit {
+  position: absolute;
+  top: -16px;
   width: 8px;
   height: 8px;
-  box-shadow: 8px 6px 0 currentColor;
+  animation: bit-fall 2.1s linear both;
+}
+.cheer-big .bit { animation-duration: 2.4s; }
+.bit.star {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  box-shadow: 0 -4px currentColor, 0 4px currentColor, -4px 0 currentColor, 4px 0 currentColor;
+}
+.bit.heart {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  box-shadow: 6px 0 currentColor, 2px 4px currentColor, 4px 4px currentColor;
+}
+.bit.speck {
+  width: 6px;
+  height: 8px;
+  background: currentColor;
+  box-shadow: 2px 2px #6b4228;
+}
+@keyframes cheer-pop {
+  0% { transform: translateX(-50%) scale(0.2); opacity: 0; }
+  14% { transform: translateX(-50%) scale(1.08); opacity: 1; }
+  28% { transform: translateX(-50%) scale(1); opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translateX(-50%) scale(1); opacity: 0; }
+}
+@keyframes bit-fall {
+  to { transform: translateY(110vh) rotate(160deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cheer-banner, .cheer-wish, .bit {
+    animation-duration: 0.45s !important;
+    animation-delay: 0s !important;
+  }
 }
 .sheet.end p { margin: 2px 0 8px; }
 .big-candle { width: 18px; height: 32px; }

@@ -565,7 +565,7 @@ export const LEVEL4 = {
     thief: {
       name: '伪装的小偷',
       trait: '不露脸就打不中',
-      hp: 120,
+      hp: 132,
       speed: 44,
       steal: 1,
       coins: 10,
@@ -577,7 +577,7 @@ export const LEVEL4 = {
     thiefSoft: {
       name: '伪装的小偷',
       trait: '不露脸就打不中',
-      hp: 100,
+      hp: 110,
       speed: 50,
       steal: 1,
       coins: 10,
@@ -586,13 +586,13 @@ export const LEVEL4 = {
       look: 'thief',
       disguise: 'student',
     },
-    bully: { name: '校园恶霸', trait: '又慢又结实', hp: 520, speed: 22, steal: 1, coins: 14, r: 14, armor: 0.78 },
-    cut: { name: '插队捣蛋鬼', trait: '跑得飞快', hp: 86, speed: 100, steal: 1, coins: 9, r: 9, slip: true, look: 'cut' },
-    cutSoft: { name: '插队捣蛋鬼', trait: '跑得飞快', hp: 112, speed: 136, steal: 1, coins: 9, r: 9, slip: true, look: 'cut' },
+    bully: { name: '校园恶霸', trait: '又慢又结实', hp: 572, speed: 22, steal: 1, coins: 14, r: 14, armor: 0.78 },
+    cut: { name: '插队捣蛋鬼', trait: '跑得飞快', hp: 95, speed: 100, steal: 1, coins: 9, r: 9, slip: true, look: 'cut' },
+    cutSoft: { name: '插队捣蛋鬼', trait: '跑得飞快', hp: 123, speed: 136, steal: 1, coins: 9, r: 9, slip: true, look: 'cut' },
     exam: {
       name: '高考大魔王',
       trait: '会叫人来插队',
-      hp: 4800,
+      hp: 5280,
       speed: 18,
       steal: 1,
       coins: 21,
@@ -754,7 +754,7 @@ export const LEVEL5 = {
     blame: {
       name: '甩锅同事',
       trait: '挨打就甩锅，还会猛冲一下',
-      hp: 260,
+      hp: 286,
       speed: 40,
       steal: 1,
       coins: 12,
@@ -769,7 +769,7 @@ export const LEVEL5 = {
     meet: {
       name: '开会经理',
       trait: '又慢又结实，还会拉人去开会',
-      hp: 680,
+      hp: 748,
       speed: 20,
       steal: 1,
       coins: 14,
@@ -784,7 +784,7 @@ export const LEVEL5 = {
     ticket: {
       name: '紧急需求',
       trait: '跑得飞快',
-      hp: 56,
+      hp: 62,
       speed: 96,
       steal: 1,
       coins: 9,
@@ -794,7 +794,7 @@ export const LEVEL5 = {
     ticketSoft: {
       name: '紧急需求',
       trait: '跑得飞快',
-      hp: 70,
+      hp: 77,
       speed: 120,
       steal: 1,
       coins: 9,
@@ -804,7 +804,7 @@ export const LEVEL5 = {
     deadline: {
       name: 'Deadline 大魔王',
       trait: '会丢出紧急需求',
-      hp: 5300,
+      hp: 5830,
       speed: 17,
       steal: 1,
       coins: 21,

@@ -454,6 +454,18 @@ function drawGirlProjectile(ctx, shot, sy) {
   ctx.restore();
 }
 
+function cheerHop(state) {
+  if (state.phase !== 'won') return 0;
+  const t = state.time - (state.wonAt || 0);
+  const dur = state.reduceMotion ? 0.45 : 2.1;
+  if (t < 0 || t > dur) return 0;
+  const hops = state.reduceMotion ? 1 : 3;
+  const u = (t / dur) * hops;
+  const phase = u - Math.floor(u);
+  const big = state.levelId === 'age32' ? 16 : 11;
+  return Math.sin(phase * Math.PI) * (state.reduceMotion ? 5 : big);
+}
+
 function drawHero(ctx, state, level, showRange) {
   const sheet = sheets[level.heroSprite || 'hero'];
   const hero = state.hero;
@@ -510,9 +522,10 @@ function drawHero(ctx, state, level, showRange) {
     const dh = HERO_H[sprite] || HERO_H.toddler;
     const dw = spriteWidth(sheet, dh);
     const bob = frame < 0 && hero.dest ? Math.sin(state.time * 12) * 1 : 0;
+    const hop = cheerHop(state);
     groundShadow(ctx, hero.x, hero.y + 1, dw);
     ctx.save();
-    ctx.translate(hero.x, hero.y + 1 - bob);
+    ctx.translate(hero.x, hero.y + 1 - bob - hop);
     if (hero.facing === 'left') ctx.scale(-1, 1);
     if (frame >= 0 && ready(attack)) paintAttackFrame(ctx, attack, dh, meta, frame);
     else paintSprite(ctx, sheet, dh);
@@ -527,6 +540,7 @@ function drawHero(ctx, state, level, showRange) {
   const frameH = 30;
   const row = { down: 0, left: 1, right: 2, up: 3 }[hero.facing] ?? 0;
   const col = hero.dest ? [1, 2, 3, 2][Math.floor(state.time * 8) % 4] : 0;
+  const hop = cheerHop(state);
   groundShadow(ctx, hero.x, hero.y + 1, frameW);
   ctx.drawImage(
     sheet,
@@ -535,7 +549,7 @@ function drawHero(ctx, state, level, showRange) {
     frameW,
     frameH,
     hero.x - frameW / 2 + lean,
-    hero.y - frameH + 1,
+    hero.y - frameH + 1 - hop,
     frameW,
     frameH,
   );
@@ -716,6 +730,25 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.fillStyle = 'rgba(90, 90, 90, 0.55)';
       ctx.fillRect(fx.x - 2, fx.y - rise, 4, 3);
       ctx.fillRect(fx.x + 2, fx.y - rise - 4, 3, 3);
+    } else if (fx.kind === 'party') {
+      const fade = Math.max(0, Math.min(1, fx.life / (fx.max || 2)));
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(fx.x, fx.y);
+      ctx.fillStyle = fx.color || '#ffe14a';
+      if (fx.shape === 'heart') {
+        ctx.fillRect(-4, -2, 4, 4);
+        ctx.fillRect(0, -2, 4, 4);
+        ctx.fillRect(-2, 2, 4, 4);
+      } else if (fx.shape === 'flame') {
+        ctx.fillRect(-2, 0, 4, 6);
+        ctx.fillStyle = '#fff6d0';
+        ctx.fillRect(-1, -3, 2, 3);
+      } else {
+        ctx.fillRect(-1, -5, 2, 10);
+        ctx.fillRect(-5, -1, 10, 2);
+      }
+      ctx.restore();
     } else if (fx.kind === 'crumb') {
       ctx.fillStyle = fx.color || '#e2b15c';
       ctx.fillRect(Math.round(fx.x), Math.round(fx.y), 2, 2);

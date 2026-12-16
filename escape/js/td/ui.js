@@ -99,15 +99,25 @@ function view(model) {
   return hud(model) + banner(state) + guide(state, level) + enemyToast(level, state) + bossBar(model) + skillButtons(level, state) + dock(model, state, level) + infoCard(model) + overlay(model, state) + unlockCard(state);
 }
 
+function cheerLayer(level) {
+  const finale = level?.id === 'age32';
+  const count = finale ? 36 : 18;
+  const colors = ['#ffe14a', '#ff8a5b', '#7ec8ff', '#f48fb1', '#fff6e4', '#8fd48a'];
+  let bits = '';
+  for (let i = 0; i < count; i++) {
+    const kind = finale && i % 3 === 0 ? 'heart' : (i % 2 ? 'star' : 'speck');
+    const left = (i * 37) % 100;
+    const delay = ((i * 0.11) % 0.9).toFixed(2);
+    bits += '<i class="bit ' + kind + '" style="left:' + left + '%;animation-delay:' + delay + 's;color:' + colors[i % colors.length] + '"></i>';
+  }
+  const wish = finale ? '<em class="cheer-wish">生日快乐</em>' : '';
+  return '<div class="cheer' + (finale ? ' cheer-big' : '') + '" aria-hidden="true"><b class="cheer-banner">通关！</b>' + wish + bits + '</div>';
+}
+
 function finale(model) {
   const ending = campaignEnding(model.level);
-  const colors = ['#ffe14a', '#ff8a5b', '#7ec8ff', '#f48fb1', '#fff6e4', '#8fd48a'];
-  const spots = [[4, 8], [8, 24], [5, 46], [10, 68], [4, 88], [92, 10], [96, 30], [90, 52], [94, 74], [88, 90], [24, 4], [48, 3], [70, 6], [36, 94], [60, 92], [78, 96]];
-  const confetti = spots.map((spot, index) => (
-    '<i class="confetti" style="left:' + spot[0] + '%;top:' + spot[1] + '%;background:' + colors[index % colors.length] + '"></i>'
-  )).join('');
   return (
-    '<div class="finale-screen">' + confetti +
+    '<div class="finale-screen">' +
       '<div class="finale-card">' +
         '<p class="eyebrow">通关</p>' +
         '<img class="finale-cake" src="sprites/td/cake-0.png" alt="">' +
@@ -116,7 +126,7 @@ function finale(model) {
         '<p>' + esc(ending.wish) + '</p>' +
         '<p>' + esc(ending.note) + '</p>' +
         '<button class="btn" data-act="title">收下</button>' +
-      '</div></div>'
+      '</div>' + cheerLayer(model.level) + '</div>'
   );
 }
 
@@ -223,7 +233,7 @@ function dock(model, state, level) {
       '<div class="pick"><b>' + esc(help.name) + (upgraded ? ' · 变强了' : '') + '</b>' +
       '<button class="btn" data-act="upgrade"' + (upgraded || state.coins < help.upgradeCost ? ' disabled' : '') + '>变强 ' + help.upgradeCost + '</button>' +
       '<button class="btn ghost" data-act="sell">卖掉</button></div>';
-  } else {
+  } else if (slot) {
     body = '<div class="helpers">' + level.helpers.map((help) => (
       '<div class="helper' + (model.armed === help.id ? ' armed' : '') + '"' + (state.coins < help.cost ? ' data-poor="1"' : '') + '>' +
         '<button class="helper-main" data-act="place" data-id="' + help.id + '"' + (state.coins < help.cost ? ' disabled' : '') + '>' +
@@ -233,7 +243,8 @@ function dock(model, state, level) {
         '<button class="helper-info" data-act="info" data-kind="helper" data-id="' + help.id + '" aria-label="' + esc(help.name) + '的本事">?</button>' +
       '</div>'
     )).join('') + '</div>';
-    if (!slot) body = '<p class="hint">点木头台子</p>' + body;
+  } else {
+    body = '<p class="hint">点木头台子</p>';
   }
   let go;
   if (state.phase === 'build' && state.countdown != null) {
@@ -330,7 +341,7 @@ function overlay(model, state) {
         '<p>' + esc(model.level.winLine || '蜡烛点着了。') + '</p>' +
         onward +
         '<button class="btn ghost" data-act="title">收下</button>' +
-      '</div>'
+      '</div>' + cheerLayer(model.level)
     );
   }
   return '';
