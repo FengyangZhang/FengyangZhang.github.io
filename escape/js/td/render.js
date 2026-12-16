@@ -166,14 +166,14 @@ function drawStar(ctx, cx, cy, r, color) {
 }
 
 const BAY_LABELS = [
-  ['San Francisco', 62, 78],
-  ['SFO', 148, 232],
-  ['Menlo Park', 48, 352],
-  ['Palo Alto', 48, 418],
-  ['Mountain View', 40, 492],
-  ['Santa Clara', 168, 556],
-  ['家', 196, 612],
-  ['280', 48, 300],
+  ['San Francisco', 28, 214],
+  ['SFO', 118, 258],
+  ['Menlo Park', 48, 360],
+  ['Palo Alto', 52, 430],
+  ['Mountain View', 96, 490],
+  ['Oakland', 168, 118],
+  ['家 · Santa Clara', 142, 548],
+  ['280', 36, 320],
 ];
 
 /** Level 5 uses the same playfield insets as the other levels. The finale still opens full-bleed. */
@@ -183,11 +183,11 @@ export function playfieldInsets(levelId, top, bottom, celebrating) {
 }
 
 const LANDMARKS = [
-  // Scaled down so each campus sits on its real stretch of the peninsula.
-  { key: 'landmarkAsana', x: 148, y: 118, h: 44 },
-  { key: 'landmarkMeta', x: 168, y: 348, h: 56 },
-  { key: 'landmarkVmware', x: 96, y: 430, h: 52 },
-  { key: 'landmarkGoogle', x: 128, y: 548, h: 58 },
+  // Same painted campuses as before, large enough to read on a phone.
+  { key: 'landmarkAsana', x: 62, y: 196, h: 72 },
+  { key: 'landmarkMeta', x: 128, y: 392, h: 104 },
+  { key: 'landmarkVmware', x: 148, y: 478, h: 100 },
+  { key: 'landmarkGoogle', x: 196, y: 548, h: 104 },
 ];
 
 function bleedMapEdges(ctx, mapImg, level) {
@@ -638,8 +638,7 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       e: keys.has((cell.x + 1) + ',' + cell.y),
     };
     const colors = level.pathColors || FOAM;
-    if (level.id === 'age32') drawHighway(ctx, cell, level.tile, links);
-    else drawFoam(ctx, cell, level.tile, colors[index % colors.length], links);
+    if (level.id !== 'age32') drawFoam(ctx, cell, level.tile, colors[index % colors.length], links);
   });
 
   const filled = new Set(state.towers.map((tower) => tower.slotId));

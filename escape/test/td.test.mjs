@@ -1007,7 +1007,7 @@ test('level 5 is the bay and ends the campaign', () => {
   assert.equal(LEVEL5.helpers.find((help) => help.id === 'hubby').blurb, '陪你打怪');
   assert.equal(LEVEL5.waves.length, 4);
   assert.equal(LEVEL5.waves[3].boss, true);
-  assert.equal(countTurns(WAYPOINTS5), 19);
+  assert.equal(countTurns(WAYPOINTS5), 15);
   assert.deepEqual(Object.fromEntries(Object.entries(LEVEL5.enemies).map(([id, enemy]) => [id, enemy.hp])), {
     blame: 286, meet: 748, ticket: 62, ticketSoft: 77, jam: 396, deadline: 5830,
   });
@@ -1106,7 +1106,7 @@ test('a meeting manager silences one helper at a time', () => {
 });
 
 test('a plain handful of helpers clears level 5', () => {
-  const plan = [['c', 'doodle'], ['h', 'hubby'], ['i', 'coffee'], ['u', 'gate'], ['x', 'lunch']];
+  const plan = [['c', 'doodle'], ['f', 'hubby'], ['h', 'coffee'], ['k', 'gate'], ['n', 'lunch']];
   const state = createMatch(LEVEL5, { intro: false, quiet: true });
   let guard = 0;
   while (state.phase !== 'won' && state.phase !== 'lost' && guard < 24000) {
@@ -1341,7 +1341,7 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v66/);
+  assert.match(sw, /xingzhu-escape-v67/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
