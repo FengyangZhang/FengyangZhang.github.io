@@ -22,6 +22,7 @@ import {
   loadProgress,
   saveProgress,
 } from '../js/td/progress.js';
+import { jumpLitCount, levelFromQuery, noteSecretTap } from '../js/td/jump.js';
 import {
   createMatch,
   hurt,
@@ -1180,10 +1181,54 @@ test('placing, upgrading, and skills emit their sounds', () => {
   assert.ok(state.events.some((event) => event.type === 'rage'));
 });
 
+test('five quick taps open the level jump, and the save is not the lit count', () => {
+  let taps = [];
+  for (let i = 0; i < 4; i++) {
+    const noted = noteSecretTap(taps, 1000 + i * 300);
+    taps = noted.taps;
+    assert.equal(noted.open, false);
+  }
+  const opened = noteSecretTap(taps, 1000 + 4 * 300);
+  assert.equal(opened.open, true);
+  assert.deepEqual(opened.taps, []);
+  const late = noteSecretTap([0], 2500);
+  assert.equal(late.open, false);
+  assert.equal(late.taps.length, 1);
+
+  assert.equal(levelFromQuery('4').id, 'age16');
+  assert.equal(levelFromQuery('5').id, 'age32');
+  assert.equal(levelFromQuery('1').id, 'age2');
+  assert.equal(levelFromQuery('0'), null);
+  assert.equal(levelFromQuery('6'), null);
+  assert.equal(levelFromQuery('age16'), null);
+
+  assert.equal(jumpLitCount('age2'), 0);
+  assert.equal(jumpLitCount('age16'), 3);
+  assert.equal(jumpLitCount('age32'), 4);
+  const level4 = getLevel('age16');
+  const level5 = getLevel('age32');
+  assert.equal(level4.helpers.length, 4);
+  assert.equal(level5.helpers.length, 5);
+  assert.equal(levelSkills(level4).freeze, true);
+  assert.equal(levelSkills(level4).group, true);
+  assert.equal(levelSkills(level4).berserk, true);
+  assert.equal(levelSkills(getLevel('age4')).freeze, true);
+  assert.equal(levelSkills(getLevel('age4')).berserk, false);
+  assert.equal(levelSkills(getLevel('age8')).group, true);
+  const visited = createMatch(level5, { intro: false, quiet: true, lit: jumpLitCount('age32') });
+  assert.equal(visited.lit, 4);
+  assert.equal(visited.wave, 0);
+  assert.equal(visited.coins, level5.coins);
+  const storage = { saved: null, setItem(key, value) { this.saved = value; }, getItem() { return this.saved; } };
+  const kept = blankProgress();
+  saveProgress(storage, kept);
+  assert.deepEqual(JSON.parse(storage.saved).candles, []);
+});
+
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v60/);
+  assert.match(sw, /xingzhu-escape-v61/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
