@@ -48,9 +48,26 @@ function revealEnemy(state, level, enemy) {
   if (!enemy.cloak || enemy.revealed) return false;
   enemy.revealed = true;
   enemy.look = enemy.realLook || enemy.look;
-  enemy.flash = 0.22;
+  const short = !!state.reduceMotion;
+  enemy.flash = short ? 0.16 : 0.32;
+  enemy.pop = short ? 0.16 : 0.32;
+  enemy.popMax = enemy.pop;
   const at = enemyPos(level, enemy);
-  pushFx(state, { kind: 'unveil', x: at.x, y: at.y - 14, life: 0.72, max: 0.72 });
+  const life = short ? 0.4 : 0.95;
+  const count = short ? 3 : 6;
+  const stars = [];
+  for (let i = 0; i < count; i++) {
+    stars.push({ ang: (Math.PI * 2 * i) / count + 0.5, dist: short ? 14 : 30 });
+  }
+  pushFx(state, {
+    kind: 'unveil',
+    x: at.x,
+    y: at.y - 18,
+    life,
+    max: life,
+    stars,
+    short,
+  });
   return true;
 }
 
@@ -745,6 +762,7 @@ export function step(state, level, dt) {
   }
   for (const enemy of state.enemies) {
     enemy.flash = Math.max(0, enemy.flash - dt);
+    if (enemy.pop) enemy.pop = Math.max(0, enemy.pop - dt);
     const wasHeld = enemy.stun > 0;
     enemy.stun = Math.max(0, enemy.stun - dt);
     enemy.rope = Math.max(0, (enemy.rope || 0) - dt);

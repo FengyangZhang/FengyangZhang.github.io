@@ -816,7 +816,31 @@ test('only the girl and her best friend can unveil a disguise', () => {
   for (let i = 0; i < 80 && Math.hypot(state.hero.x - at.x, state.hero.y - at.y) > 30; i++) step(state, LEVEL4, 0.05);
   assert.equal(state.enemies[0].revealed, true);
   assert.equal(state.enemies[0].look, 'thief');
-  assert.ok(state.fx.some((fx) => fx.kind === 'unveil'));
+  const puff = state.fx.find((fx) => fx.kind === 'unveil');
+  assert.ok(puff);
+  assert.equal(puff.max, 0.95);
+  assert.ok(puff.stars.length >= 5);
+  assert.equal(puff.short, false);
+});
+
+test('a reduced-motion unveil stays small and short', () => {
+  const state = createMatch(LEVEL4, { intro: false, quiet: false });
+  state.reduceMotion = true;
+  const at = pointAlong(LEVEL4.points, 40);
+  state.phase = 'wave';
+  state.queue = [{ type: 'thief', in: 80 }];
+  state.hero.x = at.x;
+  state.hero.y = at.y;
+  state.enemies.push({
+    id: 1, type: 'thief', dist: 40, hp: 132, max: 132, flash: 0, stun: 0, rope: 0, slow: 1,
+    skill: 0, boss: false, cloak: true, revealed: false, look: 'mom', realLook: 'thief',
+  });
+  step(state, LEVEL4, 0.05);
+  const puff = state.fx.find((fx) => fx.kind === 'unveil');
+  assert.ok(puff);
+  assert.ok(puff.life <= 0.45);
+  assert.ok(puff.stars.length <= 4);
+  assert.equal(puff.short, true);
 });
 
 test('a disguised thief wears a helper face and the hint explains it', () => {
@@ -1159,7 +1183,7 @@ test('placing, upgrading, and skills emit their sounds', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v59/);
+  assert.match(sw, /xingzhu-escape-v60/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

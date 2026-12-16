@@ -726,28 +726,40 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.arc(fx.x, fx.y, Math.max(6, fx.r * (1 - fx.life / 0.35)), 0, Math.PI * 2);
       ctx.stroke();
     } else if (fx.kind === 'unveil') {
-      const span = fx.max || 0.72;
-      const k = 1 - fx.life / span;
-      const alpha = Math.max(0, 1 - k * 0.7);
+      const span = fx.max || 0.95;
+      const k = Math.max(0, Math.min(1, 1 - fx.life / span));
+      const alpha = k < 0.08 ? k / 0.08 : (k > 0.7 ? (1 - k) / 0.3 : 1);
+      const s = fx.short ? 16 : 32;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(fx.x, fx.y - k * 8);
+      ctx.translate(fx.x, fx.y - k * (fx.short ? 4 : 10));
       ctx.fillStyle = '#fff8ee';
-      ctx.fillRect(-12, -6, 14, 9);
-      ctx.fillRect(-2, -12, 12, 10);
-      ctx.fillRect(6, -3, 9, 8);
+      ctx.fillRect(-s, -s * 0.35, s * 1.35, s * 0.75);
+      ctx.fillRect(-s * 0.15, -s * 0.9, s * 1.2, s * 0.8);
+      ctx.fillRect(s * 0.4, -s * 0.15, s * 0.95, s * 0.7);
+      ctx.fillRect(-s * 0.85, -s * 0.05, s * 0.7, s * 0.55);
       ctx.fillStyle = '#efe4d2';
-      ctx.fillRect(-7, -1, 7, 6);
-      ctx.fillStyle = '#ffe14a';
-      ctx.fillRect(-14, -10, 3, 3);
-      ctx.fillRect(12, -8, 3, 3);
-      ctx.fillRect(-2, -16, 2, 2);
-      ctx.font = '14px Fusion Pixel, sans-serif';
+      ctx.fillRect(-s * 0.4, -s * 0.1, s * 0.75, s * 0.45);
+      ctx.fillStyle = '#e4d5be';
+      ctx.fillRect(s * 0.1, -s * 0.5, s * 0.6, s * 0.4);
+      for (const star of fx.stars || []) {
+        const d = star.dist * (0.2 + k * 0.9);
+        const sx = Math.cos(star.ang) * d;
+        const sy = Math.sin(star.ang) * d;
+        ctx.fillStyle = '#ffe14a';
+        ctx.fillRect(sx - 1, sy - 5, 2, 10);
+        ctx.fillRect(sx - 5, sy - 1, 10, 2);
+        ctx.fillStyle = '#fff6d0';
+        ctx.fillRect(sx - 1, sy - 1, 3, 3);
+      }
+      const labelY = -s - 6 - k * (fx.short ? 4 : 18);
+      ctx.font = (fx.short ? 16 : 22) + 'px Fusion Pixel, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#6b4228';
-      ctx.fillText('现形！', 1, -18);
+      ctx.lineWidth = fx.short ? 3 : 5;
+      ctx.strokeStyle = '#3a2418';
+      ctx.strokeText('现形！', 0, labelY);
       ctx.fillStyle = '#fff6e4';
-      ctx.fillText('现形！', 0, -19);
+      ctx.fillText('现形！', 0, labelY);
       ctx.restore();
     } else if (fx.kind === 'puff' || fx.kind === 'smoke') {
       const rise = (0.8 - fx.life) * 10;
@@ -1011,11 +1023,19 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   groundShadow(ctx, at.x, at.y + tile * 0.42, width);
   ctx.save();
   ctx.translate(at.x + kick + sway, foot);
-  if (enemy.flash > 0) ctx.scale(1.12, 0.88);
+  if ((enemy.pop || 0) > 0) {
+    const u = Math.min(1, enemy.pop / (enemy.popMax || 0.32));
+    const pop = 1 + ((enemy.popMax || 0.32) > 0.2 ? 0.45 : 0.16) * u;
+    ctx.translate(0, -height * 0.5);
+    ctx.scale(pop, pop);
+    ctx.translate(0, height * 0.5);
+  } else if (enemy.flash > 0) {
+    ctx.scale(1.12, 0.88);
+  }
   if (ready(img)) paintSprite(ctx, img, height);
   if (enemy.flash > 0) {
-    ctx.fillStyle = 'rgba(255, 246, 230, 0.55)';
-    ctx.fillRect(-width * 0.4, -height * 0.82, width * 0.8, height * 0.62);
+    ctx.fillStyle = 'rgba(255, 246, 230, ' + ((enemy.pop || 0) > 0 ? '0.78' : '0.55') + ')';
+    ctx.fillRect(-width * 0.45, -height * 0.92, width * 0.9, height * 0.84);
   }
   ctx.restore();
   if ((enemy.burst || 0) > 0) {
