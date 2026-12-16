@@ -1007,9 +1007,9 @@ test('level 5 is the bay and ends the campaign', () => {
   assert.equal(LEVEL5.helpers.find((help) => help.id === 'hubby').blurb, '陪你打怪');
   assert.equal(LEVEL5.waves.length, 4);
   assert.equal(LEVEL5.waves[3].boss, true);
-  assert.equal(countTurns(WAYPOINTS5), 11);
+  assert.equal(countTurns(WAYPOINTS5), 19);
   assert.deepEqual(Object.fromEntries(Object.entries(LEVEL5.enemies).map(([id, enemy]) => [id, enemy.hp])), {
-    blame: 286, meet: 748, ticket: 62, ticketSoft: 77, deadline: 5830,
+    blame: 286, meet: 748, ticket: 62, ticketSoft: 77, jam: 396, deadline: 5830,
   });
   assert.equal(LEVEL5.enemies.deadline.name, 'Deadline 大魔王');
   assert.equal(LEVEL5.enemies.deadline.summon, 'ticket');
@@ -1029,7 +1029,7 @@ test('level 5 is the bay and ends the campaign', () => {
   assert.equal(levelSkills(LEVEL5).group, true);
   assert.equal(levelSkills(LEVEL5).berserk, true);
   assert.equal(state.unlock, null);
-  for (const name of ['map5', 'girl32', 'hubby', 'doodle', 'coffee', 'gate', 'lunch', 'blame', 'meet', 'ticket', 'deadline']) {
+  for (const name of ['map5', 'girl32', 'hubby', 'doodle', 'coffee', 'gate', 'lunch', 'blame', 'meet', 'ticket', 'jam', 'deadline']) {
     assert.equal(fs.existsSync(path.join(root, 'sprites/td', name + '.png')), true, name);
   }
   for (const wave of LEVEL5.waves) {
@@ -1039,6 +1039,23 @@ test('level 5 is the bay and ends the campaign', () => {
       assert.equal(fs.existsSync(path.join(root, 'sprites/td', (enemy.look || group.type) + '.png')), true, group.type);
     }
   }
+});
+
+test('a blamed coworker passes half the hit to a neighbor', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  const blamed = {
+    id: 1, type: 'blame', dist: 80, hp: 260, max: 260, flash: 0, stun: 0, rope: 0, slow: 1,
+    skill: 0, boss: false, burst: 0, blameCd: 0,
+  };
+  const neighbor = {
+    id: 2, type: 'ticket', dist: 100, hp: 62, max: 62, flash: 0, stun: 0, rope: 0, slow: 1,
+    skill: 0, boss: false, burst: 0, blameCd: 0,
+  };
+  state.enemies.push(blamed, neighbor);
+  hurt(state, LEVEL5, blamed, 20, 0);
+  assert.equal(blamed.hp, 248);
+  assert.equal(neighbor.hp, 62 - 6);
+  assert.equal(blamed.burst || 0, 0);
 });
 
 test('a blamed coworker shrugs off part of a hit and sprints', () => {
@@ -1089,7 +1106,7 @@ test('a meeting manager silences one helper at a time', () => {
 });
 
 test('a plain handful of helpers clears level 5', () => {
-  const plan = [['c', 'doodle'], ['g', 'hubby'], ['o', 'coffee'], ['q', 'lunch'], ['p', 'gate']];
+  const plan = [['c', 'doodle'], ['h', 'hubby'], ['i', 'coffee'], ['u', 'gate'], ['x', 'lunch']];
   const state = createMatch(LEVEL5, { intro: false, quiet: true });
   let guard = 0;
   while (state.phase !== 'won' && state.phase !== 'lost' && guard < 24000) {
@@ -1111,6 +1128,93 @@ test('a plain handful of helpers clears level 5', () => {
   }
   assert.equal(state.phase, 'won', 'wave ' + state.wave);
   assert.equal(state.towers.length, 5, 'towers ' + state.towers.length);
+});
+
+test('a traffic jam slows the enemies stacked behind it', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  state.phase = 'wave';
+  state.queue = [{ type: 'jam', in: 99 }];
+  state.enemies.push(
+    {
+      id: 1, type: 'jam', dist: 120, hp: 396, max: 396, flash: 0, stun: 0, rope: 0, slow: 1,
+      rush: 1, skill: 9, boss: false, nip: 0,
+    },
+    {
+      id: 2, type: 'ticket', dist: 80, hp: 62, max: 62, flash: 0, stun: 0, rope: 0, slow: 1,
+      rush: 1, skill: 9, boss: false, nip: 0,
+    },
+  );
+  step(state, LEVEL5, 0.05);
+  const follower = state.enemies.find((enemy) => enemy.type === 'ticket');
+  assert.ok(follower.slow <= LEVEL5.enemies.jam.trafficSlow);
+});
+
+test('the doodle bite leaves the enemy slow', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  state.phase = 'wave';
+  state.coins = 200;
+  const help = LEVEL5.helpers.find((item) => item.id === 'doodle');
+  const slot = LEVEL5.slots.find((item) => {
+    const along = pointAlong(LEVEL5.points, 200);
+    return Math.hypot(item.x - along.x, item.y - along.y) < help.range - 8;
+  });
+  assert.ok(slot);
+  assert.equal(placeTower(state, LEVEL5, slot.id, 'doodle'), true);
+  state.towers[0].cool = 0;
+  state.enemies.push({
+    id: 1, type: 'ticket', dist: 200, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1,
+    rush: 1, skill: 9, boss: false, nip: 0,
+  });
+  for (let i = 0; i < 40; i++) {
+    state.enemies[0].dist = 200;
+    step(state, LEVEL5, 0.05);
+    if ((state.enemies[0].nip || 0) > 0) break;
+  }
+  assert.ok(state.enemies[0].nip > 0);
+  assert.ok(state.enemies[0].nipSlow < 1);
+});
+
+test('the bike commuter sweeps enemies on the highway', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  state.phase = 'wave';
+  state.coins = 200;
+  const help = LEVEL5.helpers.find((item) => item.id === 'lunch');
+  const slot = LEVEL5.slots.find((item) => {
+    const along = pointAlong(LEVEL5.points, 240);
+    return Math.hypot(item.x - along.x, item.y - along.y) < help.range;
+  });
+  assert.ok(slot);
+  assert.equal(placeTower(state, LEVEL5, slot.id, 'lunch'), true);
+  state.towers[0].cool = 0;
+  state.enemies.push({
+    id: 1, type: 'ticket', dist: 240, hp: 80, max: 80, flash: 0, stun: 0, rope: 0, slow: 1,
+    rush: 1, skill: 9, boss: false, nip: 0,
+  });
+  const before = state.enemies[0].hp;
+  step(state, LEVEL5, 0.05);
+  assert.ok(state.enemies[0].hp < before);
+  assert.ok(state.towers[0].pose > 0);
+});
+
+test('the deadline boss enters a sprint phase when hurt', () => {
+  const state = createMatch(LEVEL5, { intro: false, quiet: true });
+  state.phase = 'wave';
+  state.queue = [{ type: 'deadline', in: 99 }];
+  state.enemies.push(
+    {
+      id: 1, type: 'deadline', dist: 80, hp: 1500, max: 5830, flash: 0, stun: 0, rope: 0, slow: 1,
+      rush: 1, skill: 9, boss: true, summons: 0, holdImmune: 0, phase: 1, nip: 0,
+    },
+    {
+      id: 2, type: 'ticket', dist: 100, hp: 62, max: 62, flash: 0, stun: 0, rope: 0, slow: 1,
+      rush: 1, skill: 9, boss: false, nip: 0,
+    },
+  );
+  step(state, LEVEL5, 0.05);
+  const boss = state.enemies.find((enemy) => enemy.boss);
+  const ticket = state.enemies.find((enemy) => enemy.type === 'ticket');
+  assert.equal(boss.phase, 3);
+  assert.ok(ticket.rush > 1);
 });
 
 test('the deadline boss summons at most two tickets', () => {
@@ -1237,7 +1341,7 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v65/);
+  assert.match(sw, /xingzhu-escape-v66/);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);

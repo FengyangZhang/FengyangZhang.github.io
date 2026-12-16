@@ -16,7 +16,7 @@ const DRAW_H = {
   dora: 34, copter: 32, door: 32, cloth: 32, runner: 32, hug: 32, line: 32, teach: 52,
   pupil: 34, owl: 32, broom: 32, pot: 32, glass: 32, robe: 32, troll: 32, ghost: 32, arch: 52,
   pal: 35, bestie: 34, mom: 36, dad: 38, bully: 33, student: 32, thief: 32, cut: 31, exam: 46,
-  hubby: 36, doodle: 32, coffee: 32, gate: 32, lunch: 32, blame: 32, meet: 32, ticket: 24, deadline: 52,
+  hubby: 36, doodle: 32, coffee: 32, gate: 32, lunch: 32, blame: 32, meet: 32, ticket: 24, jam: 28, deadline: 52,
 };
 
 const sheets = {};
@@ -90,6 +90,7 @@ export function loadArt() {
     meet: 'sprites/td/meet.png',
     ticket: 'sprites/td/ticket.png',
     deadline: 'sprites/td/deadline.png',
+    jam: 'sprites/td/jam.png',
     cake0: 'sprites/td/cake-0.png',
     cake1: 'sprites/td/cake-1.png',
     cake2: 'sprites/td/cake-2.png',
@@ -165,12 +166,14 @@ function drawStar(ctx, cx, cy, r, color) {
 }
 
 const BAY_LABELS = [
-  ['SF', 8, 234],
-  ['Stanford', 6, 292],
-  ['Apple', 162, 314],
-  ['San Jose', 248, 252],
-  ['Asana', 174, 546],
-  ['280', 308, 360],
+  ['San Francisco', 62, 78],
+  ['SFO', 148, 232],
+  ['Menlo Park', 48, 352],
+  ['Palo Alto', 48, 418],
+  ['Mountain View', 40, 492],
+  ['Santa Clara', 168, 556],
+  ['家', 196, 612],
+  ['280', 48, 300],
 ];
 
 /** Level 5 uses the same playfield insets as the other levels. The finale still opens full-bleed. */
@@ -180,11 +183,11 @@ export function playfieldInsets(levelId, top, bottom, celebrating) {
 }
 
 const LANDMARKS = [
-  // Taller sprites keep the buildings the same size and hang the plaza signs in front.
-  { key: 'landmarkGoogle', x: 50, y: 482, h: 124 },
-  { key: 'landmarkMeta', x: 46, y: 608, h: 120 },
-  { key: 'landmarkVmware', x: 322, y: 604, h: 117 },
-  { key: 'landmarkAsana', x: 206, y: 598, h: 66 },
+  // Scaled down so each campus sits on its real stretch of the peninsula.
+  { key: 'landmarkAsana', x: 148, y: 118, h: 44 },
+  { key: 'landmarkMeta', x: 168, y: 348, h: 56 },
+  { key: 'landmarkVmware', x: 96, y: 430, h: 52 },
+  { key: 'landmarkGoogle', x: 128, y: 548, h: 58 },
 ];
 
 function bleedMapEdges(ctx, mapImg, level) {
@@ -696,7 +699,18 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ? Math.sin(Math.min(1, (shot.flown || 0) / (shot.span || 80)) * Math.PI) * 26
       : 0;
     const sy = shot.y - hop;
-    if (shot.flourish) {
+    if (shot.flourish === 'heart') {
+      ctx.fillStyle = '#e25b78';
+      ctx.beginPath();
+      ctx.moveTo(shot.x, sy + 3);
+      ctx.lineTo(shot.x - 4, sy - 1);
+      ctx.lineTo(shot.x, sy - 4);
+      ctx.lineTo(shot.x + 4, sy - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffd0dc';
+      ctx.fillRect(shot.x - 1, sy - 2, 2, 2);
+    } else if (shot.flourish) {
       drawGirlProjectile(ctx, shot, sy);
     } else if (shot.kind === 'bolt' || shot.kind === 'owl') {
       ctx.fillStyle = shot.kind === 'owl' ? '#c4843a' : '#f2d15a';
@@ -843,6 +857,36 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
       ctx.strokeRect(fx.x - 8, fx.y - 16, 16, 20);
       ctx.fillStyle = 'rgba(255, 214, 230, 0.55)';
       ctx.fillRect(fx.x - 6, fx.y - 14, 12, 16);
+    } else if (fx.kind === 'pass' || fx.kind === 'invite') {
+      const k = 1 - fx.life / (fx.kind === 'invite' ? 0.55 : 0.45);
+      const x = fx.x + (fx.x2 - fx.x) * k;
+      const y = fx.y + (fx.y2 - fx.y) * k;
+      ctx.strokeStyle = fx.kind === 'invite' ? '#f0d090' : '#8d9aa8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx.x, fx.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.fillStyle = fx.kind === 'invite' ? '#fff6e4' : '#d5dde6';
+      ctx.fillRect(x - 4, y - 3, 8, 6);
+      ctx.fillStyle = fx.kind === 'invite' ? '#8d2a22' : '#3a4450';
+      ctx.fillRect(x - 2, y - 1, 4, 2);
+    } else if (fx.kind === 'sweep') {
+      const k = 1 - fx.life / 0.4;
+      ctx.strokeStyle = 'rgba(90, 90, 98, ' + (1 - k) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 10 + k * (fx.reach || 40), -0.4, 0.9);
+      ctx.stroke();
+      ctx.fillStyle = '#f2d15a';
+      ctx.fillRect(fx.x + Math.cos(k * 4) * 12 - 3, fx.y - 8, 8, 4);
+    } else if (fx.kind === 'gone') {
+      const k = 1 - fx.life / 0.36;
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = fx.boss ? '#f3a0c0' : '#fff6ea';
+      const w = (fx.boss ? 18 : 10) * (1 - k * 0.6);
+      ctx.fillRect(fx.x - w / 2, fx.y - w * (1.4 - k), w, w);
+      ctx.globalAlpha = 1;
     } else if (fx.kind === 'heal') {
       ctx.fillStyle = '#9be7a0';
       ctx.font = '10px Fusion Pixel, sans-serif';
@@ -1027,6 +1071,17 @@ function drawHelper(ctx, state, tower, slot, help, level) {
     const pounce = pose > 0 ? Math.sin((1 - pose / 0.32) * Math.PI) * 10 : 0;
     ctx.translate(0, -pounce);
     ctx.scale(stretch, 1 / stretch);
+  } else if (help.kind === 'sweep') {
+    const ride = pose > 0 ? Math.sin((1 - pose / 0.42) * Math.PI) : Math.sin(state.time * 8);
+    ctx.translate(ride * 8, -Math.abs(ride) * 3);
+    ctx.rotate(ride * 0.18);
+  } else if (help.kind === 'bolt' && pose > 0) {
+    const lunge = Math.sin((1 - pose / 0.34) * Math.PI);
+    ctx.translate(lunge * 7, -lunge * 5);
+  } else {
+    const breathe = 1 + Math.sin(state.time * 2.4 + slot.x * 0.05) * 0.04;
+    ctx.translate(0, (1 - breathe) * 8);
+    ctx.scale(1, breathe);
   }
   if (ready(img)) paintSprite(ctx, img, height);
   ctx.restore();
@@ -1042,6 +1097,18 @@ function drawHelper(ctx, state, tower, slot, help, level) {
     ctx.fillStyle = '#f4f0e4';
     ctx.fillRect(slot.x - 3, slot.y - height * 0.45, 3, 3);
     ctx.fillRect(slot.x + 2, slot.y - height * 0.45, 3, 3);
+  }
+  if (help.kind === 'cheer') {
+    const pulse = (state.time * 1.3 + slot.x) % 1;
+    ctx.strokeStyle = 'rgba(120, 72, 42, ' + (0.5 - pulse * 0.35) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(slot.x, slot.y, (help.range || 80) * (0.4 + pulse * 0.6), 0, Math.PI * 2);
+    ctx.stroke();
+    const steam = Math.sin(state.time * 6 + slot.x) * 2;
+    ctx.fillStyle = 'rgba(255, 246, 236, 0.85)';
+    ctx.fillRect(slot.x - 3 + steam, slot.y - height - 8, 2, 2);
+    ctx.fillRect(slot.x + 2, slot.y - height - 12 - steam, 2, 2);
   }
 }
 
@@ -1060,6 +1127,13 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   groundShadow(ctx, at.x, at.y + tile * 0.42, width);
   ctx.save();
   ctx.translate(at.x + kick + sway, foot);
+  if (enemy.stun <= 0) {
+    const quick = enemy.type === 'ticket' || enemy.type === 'ticketSoft' || (enemy.burst || 0) > 0 || enemy.phase === 3;
+    const rate = quick ? 14 : enemy.boss ? 5 : 9;
+    const step = Math.sin(time * rate + (enemy.id || 0));
+    ctx.translate(step * 1.2, -Math.abs(Math.cos(time * rate + (enemy.id || 0))) * 1.8);
+    ctx.rotate(step * (enemy.boss ? 0.03 : 0.07));
+  }
   if ((enemy.pop || 0) > 0) {
     const u = Math.min(1, enemy.pop / (enemy.popMax || 0.32));
     const pop = 1 + ((enemy.popMax || 0.32) > 0.2 ? 0.45 : 0.16) * u;
@@ -1116,6 +1190,34 @@ function drawEnemy(ctx, enemy, at, tile, time) {
   if (!ready(img)) {
     ctx.fillStyle = enemy.boss ? '#f3a0c0' : '#c04030';
     ctx.fillRect(at.x - 6, at.y - 12, 12, 12);
+  }
+  if (enemy.type === 'ticket' || enemy.type === 'ticketSoft') {
+    const blink = Math.sin(time * 12 + (enemy.id || 0)) > 0;
+    ctx.fillStyle = blink ? '#e23b3b' : '#ffd6d6';
+    ctx.beginPath();
+    ctx.arc(at.x + 8, foot - height - 3, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '7px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('1', at.x + 8, foot - height - 1);
+  }
+  if ((enemy.phase || 1) > 1) {
+    ctx.strokeStyle = enemy.phase === 3 ? '#e23b3b' : '#f0d15a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(at.x, foot - height - 8, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    const ang = time * (enemy.phase === 3 ? 9 : 4);
+    ctx.beginPath();
+    ctx.moveTo(at.x, foot - height - 8);
+    ctx.lineTo(at.x + Math.cos(ang) * 4, foot - height - 8 + Math.sin(ang) * 4);
+    ctx.stroke();
+  }
+  if ((enemy.jammed || 0) > 0) {
+    ctx.fillStyle = '#f0d15a';
+    ctx.fillRect(at.x - 7, foot - 2, 4, 2);
+    ctx.fillRect(at.x + 2, foot - 4, 4, 2);
   }
   if (!disguised) hpBar(ctx, at.x, foot - height - 3, enemy.hp, enemy.max, enemy.boss ? tile * 1.8 : tile);
 }

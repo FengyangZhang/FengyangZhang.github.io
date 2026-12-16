@@ -212,7 +212,6 @@ export function hurt(state, level, enemy, amount, stun = 0) {
   let blamed = false;
   if (taken > 0 && def?.blame && (enemy.blameCd || 0) <= 0) {
     taken = Math.max(1, Math.round(taken * (def.blameKeep ?? 0.6)));
-    enemy.burst = def.burstTime || 0.8;
     enemy.blameCd = def.blameEvery || 2.6;
     blamed = true;
   }
@@ -222,7 +221,7 @@ export function hurt(state, level, enemy, amount, stun = 0) {
     if (enemy.boss) state.shake = Math.max(state.shake, 0.16);
     const at = enemyPos(level, enemy);
     pushFx(state, { kind: 'num', x: at.x, y: at.y - 16, text: String(taken), life: 0.45 });
-    if (blamed) pushFx(state, { kind: 'num', x: at.x, y: at.y - 28, text: '甩锅', life: 0.7 });
+    if (blamed) passBlame(state, level, enemy, at, taken);
     pushFx(state, { kind: 'puff', x: at.x, y: at.y - 8, life: 0.22 });
     state.events.push({ type: 'hit' });
   }
@@ -239,6 +238,33 @@ export function hurt(state, level, enemy, amount, stun = 0) {
 const BOSS_HOLD = 0.38;
 const BOSS_HOLD_IMMUNE = 3;
 const BOSS_SLOW_FLOOR = 0.5;
+
+/** Shrugs part of the hit onto a neighbor, or sprints when nobody is close enough to catch it. */
+function passBlame(state, level, enemy, at, taken) {
+  const def = level.enemies[enemy.type];
+  const share = Math.max(1, Math.round(taken * (def.blameShare ?? 0.5)));
+  let dump = null;
+  let dumpD = def.blameRange || 92;
+  for (const other of state.enemies) {
+    if (other === enemy || other.hp <= 0) continue;
+    const there = enemyPos(level, other);
+    const dist = hypot(at.x, at.y, there.x, there.y);
+    if (dist < dumpD) {
+      dump = other;
+      dumpD = dist;
+    }
+  }
+  if (dump) {
+    dump.hp -= share;
+    dump.flash = 0.16;
+    const there = enemyPos(level, dump);
+    pushFx(state, { kind: 'pass', x: at.x, y: at.y - 10, x2: there.x, y2: there.y - 10, life: 0.45 });
+    pushFx(state, { kind: 'num', x: there.x, y: there.y - 26, text: '甩锅', life: 0.7 });
+    return;
+  }
+  enemy.burst = def.burstTime || 0.8;
+  pushFx(state, { kind: 'num', x: at.x, y: at.y - 28, text: '甩锅', life: 0.7 });
+}
 
 function spawnEnemy(state, level, type, dist) {
   const def = level.enemies[type];
@@ -264,6 +290,10 @@ function spawnEnemy(state, level, type, dist) {
     holdImmune: 0,
     burst: 0,
     blameCd: 0,
+    nip: 0,
+    nipSlow: 1,
+    phase: 1,
+    rush: 1,
     meet: def.silence ? (def.meetIn ?? 5) : 0,
   };
   state.enemies.push(enemy);
@@ -671,7 +701,7 @@ function collectDrops(state, level) {
   state.drops = drops;
 }
 
-function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1, flourish = '') {
+function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1, flourish = '', nip = 0, nipSlow = 1) {
   const at = enemyPos(level, target);
   state.shots.push({
     x,
@@ -685,6 +715,8 @@ function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1,
     kind,
     pierce,
     flourish,
+    nip,
+    nipSlow,
     life: 1.6,
     span: Math.max(36, hypot(x, y, at.x, at.y)),
     flown: 0,
@@ -693,6 +725,10 @@ function fire(state, level, x, y, target, speed, damage, stun, kind, pierce = 1,
 
 function pierceHit(state, level, shot, target) {
   hurt(state, level, target, shot.damage, shot.stun);
+  if (shot.nip) {
+    target.nip = Math.max(target.nip || 0, shot.nip);
+    target.nipSlow = shot.nipSlow || 0.7;
+  }
   if (shot.flourish) {
     const at = enemyPos(level, target);
     pushFx(state, { kind: 'impact', style: shot.flourish, x: at.x, y: at.y - 16, life: 0.32, dir: 1 });
@@ -769,6 +805,7 @@ export function step(state, level, dt) {
     if (enemy.boss && wasHeld && enemy.stun <= 0) enemy.holdImmune = BOSS_HOLD_IMMUNE;
     if ((enemy.holdImmune || 0) > 0) enemy.holdImmune = Math.max(0, enemy.holdImmune - dt);
     enemy.slow = 1;
+    enemy.rush = 1;
     if (!enemy.boss) continue;
     const def = level.enemies[enemy.type];
     enemy.skill -= dt;
@@ -812,6 +849,14 @@ export function step(state, level, dt) {
     if (!best) continue;
     best.mute = def.silence;
     const home = level.slots.find((item) => item.id === best.slotId);
+    pushFx(state, {
+      kind: 'invite',
+      x: here.x,
+      y: here.y - 12,
+      x2: home.x,
+      y2: home.y - 16,
+      life: 0.55,
+    });
     pushFx(state, { kind: 'num', x: home.x, y: home.y - 28, text: '开会', life: 0.8 });
   }
 
@@ -835,6 +880,36 @@ export function step(state, level, dt) {
           tower.cool = stats.cooldown || 1.1;
           tower.pose = 0.24;
         }
+      }
+      continue;
+    }
+    if (stats.kind === 'sweep') {
+      if (tower.cool > 0) continue;
+      const reach = stats.range;
+      let anchor = 0;
+      let best = Infinity;
+      for (let i = 0; i < level.points.length; i++) {
+        const p = level.points[i];
+        const d = hypot(slot.x, slot.y, p.x, p.y);
+        if (d < best) {
+          best = d;
+          anchor = i * (level.pathLen / Math.max(1, level.points.length - 1));
+        }
+      }
+      let hit = false;
+      for (const enemy of state.enemies) {
+        if (isHidden(enemy)) continue;
+        if (Math.abs(enemy.dist - anchor) > reach) continue;
+        const at = enemyPos(level, enemy);
+        if (hypot(slot.x, slot.y, at.x, at.y) > reach + 28) continue;
+        hurt(state, level, enemy, stats.damage, 0);
+        hit = true;
+      }
+      if (hit) {
+        tower.cool = stats.cooldown;
+        tower.pose = 0.42;
+        pushFx(state, { kind: 'sweep', x: slot.x, y: slot.y, life: 0.4, reach });
+        state.events.push({ type: 'whoosh' });
       }
       continue;
     }
@@ -895,7 +970,11 @@ export function step(state, level, dt) {
     }
     const target = nearestEnemy(level, state, slot.x, slot.y, stats.range);
     if (!target) continue;
-    fire(state, level, slot.x, slot.y - 8, target, stats.shotSpeed, stats.damage, stats.stun || 0, stats.kind, stats.pierce || 1);
+    const flourish = stats.id === 'hubby' ? 'heart' : '';
+    fire(
+      state, level, slot.x, slot.y - 8, target, stats.shotSpeed, stats.damage,
+      stats.stun || 0, stats.kind, stats.pierce || 1, flourish, stats.nip || 0, stats.nipSlow || 0.7,
+    );
     tower.cool = stats.cooldown;
     tower.pose = 0.34;
   }
@@ -982,10 +1061,49 @@ export function step(state, level, dt) {
   }
   state.shots = keptShots;
 
+  for (const enemy of state.enemies) {
+    const def = level.enemies[enemy.type];
+    if (!def?.traffic) continue;
+    for (const other of state.enemies) {
+      if (other === enemy || other.boss) continue;
+      const behind = enemy.dist - other.dist;
+      if (behind > 0 && behind < (def.trafficReach || 52)) {
+        other.slow = Math.min(other.slow, def.trafficSlow || 0.6);
+        other.jammed = 0.2;
+      }
+    }
+  }
+  for (const enemy of state.enemies) {
+    const def = level.enemies[enemy.type];
+    if (!enemy.boss || !def?.overtime) continue;
+    const ratio = enemy.max ? enemy.hp / enemy.max : 1;
+    const next = ratio <= 0.32 ? 3 : ratio <= 0.62 ? 2 : 1;
+    if (next !== (enemy.phase || 1)) {
+      enemy.phase = next;
+      const here = enemyPos(level, enemy);
+      pushFx(state, { kind: 'num', x: here.x, y: here.y - 30, text: next === 3 ? '冲刺' : '加班', life: 0.8 });
+    } else enemy.phase = next;
+    if (enemy.phase === 3) {
+      for (const other of state.enemies) {
+        if (other === enemy || other.boss) continue;
+        if (Math.abs(other.dist - enemy.dist) < (def.overtimeReach || 90)) other.rush = Math.max(other.rush || 1, 1.18);
+      }
+    }
+  }
+
   const alive = [];
   for (const enemy of state.enemies) {
     const def = level.enemies[enemy.type];
     let speed = def.speed;
+    if (enemy.boss && def?.overtime) {
+      speed *= enemy.phase === 3 ? def.overtime[1] : enemy.phase === 2 ? def.overtime[0] : 1;
+    }
+    speed *= enemy.rush || 1;
+    if ((enemy.nip || 0) > 0) {
+      speed *= enemy.nipSlow || 0.7;
+      enemy.nip = Math.max(0, enemy.nip - dt);
+    }
+    if ((enemy.jammed || 0) > 0) enemy.jammed = Math.max(0, enemy.jammed - dt);
     if ((enemy.burst || 0) > 0) {
       speed *= def.burst || 1.7;
       enemy.burst = Math.max(0, enemy.burst - dt);
@@ -997,7 +1115,8 @@ export function step(state, level, dt) {
     if (enemy.hp <= 0) {
       const at = enemyPos(level, enemy);
       state.drops.push({ x: at.x, y: at.y, value: def.coins });
-      pushFx(state, { kind: 'puff', x: at.x, y: at.y, life: 0.4 });
+      pushFx(state, { kind: 'puff', x: at.x, y: at.y, life: 0.45 });
+      pushFx(state, { kind: 'gone', x: at.x, y: at.y - 8, life: 0.36, boss: !!enemy.boss });
       if (enemy.boss) {
         state.events.push({ type: 'bossDown' });
         state.shake = Math.max(state.shake, 0.4);
