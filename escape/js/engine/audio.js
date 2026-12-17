@@ -102,8 +102,8 @@ export function createAudio() {
     get enabled() {
       return enabled;
     },
-    toggle() {
-      enabled = !enabled;
+    setEnabled(next) {
+      enabled = !!next;
       try {
         localStorage.setItem(SOUND_KEY, enabled ? '1' : '0');
       } catch {
@@ -116,6 +116,9 @@ export function createAudio() {
         stopPad();
       }
       return enabled;
+    },
+    toggle() {
+      return this.setEnabled(!enabled);
     },
     /** Tower defense stays quiet. The escape rooms still use the soft pad. */
     noPad() {

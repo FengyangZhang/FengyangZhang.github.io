@@ -1,6 +1,7 @@
 /** Boot, touch, and the frame loop for the tower defense. */
 
 import { createAudio } from '../engine/audio.js';
+import { createBgm, createHtmlAudio, createYouTubePlayer, trackCredit } from './bgm.js';
 import { CAMPAIGN, GROW, getLevel } from './levels.js';
 import { jumpLitCount, levelFromQuery, noteSecretTap } from './jump.js';
 
@@ -19,6 +20,7 @@ import { drawAttackBoard, drawWorld, fitMap, loadArt, playfieldInsets, screenToM
 import {
   createMatch,
   dismissIntro,
+  levelNumber,
   moveHero,
   placeTower,
   sellTower,
@@ -38,6 +40,17 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const app = document.getElementById('app');
 const audio = createAudio();
 audio.noPad();
+const bgmHooks = {};
+const bgm = createBgm({
+  storage: localStorage,
+  audio: createHtmlAudio(),
+  youtube: createYouTubePlayer({
+    onError: () => bgmHooks.onError?.(),
+    onEnded: () => bgmHooks.onEnded?.(),
+  }),
+});
+bgmHooks.onError = () => bgm.onYouTubeError();
+bgmHooks.onEnded = () => bgm.onEnded();
 const ui = createUI(app);
 const art = loadArt();
 void art;
@@ -77,6 +90,14 @@ function soundOn() {
   return audio.enabled;
 }
 
+/** One switch for effects and music. The effects key is the saved choice. */
+function setSound(on) {
+  audio.setEnabled(on);
+  bgm.setMuted(!on);
+}
+
+setSound(audio.enabled);
+
 function boss() {
   return state?.enemies.find((enemy) => enemy.boss) || null;
 }
@@ -94,6 +115,8 @@ function refresh() {
     armed,
     info,
     sound: soundOn(),
+    trackLabel: soundOn() ? (bgm.track?.short || '') : '',
+    musicCredit: trackCredit(bgm.track),
     boss: boss(),
   });
 }
@@ -140,6 +163,7 @@ function beginLevel(id, opts) {
   info = null;
   picker = false;
   screen = 'play';
+  bgm.setLevel(levelNumber(level));
   refresh();
 }
 
@@ -194,7 +218,13 @@ function playEvents() {
   state.events.length = 0;
 }
 
-window.addEventListener('pointerdown', () => audio.unlock(), { once: false });
+window.addEventListener('pointerdown', () => {
+  audio.unlock();
+  bgm.unlock();
+});
+document.addEventListener('visibilitychange', () => {
+  bgm.setHidden(document.hidden);
+});
 
 app.addEventListener('pointerdown', (event) => {
   if (!event.target.closest('[data-secret]')) return;
@@ -210,9 +240,10 @@ app.addEventListener('click', (event) => {
   const el = event.target.closest('[data-act]');
   if (!el) return;
   audio.unlock();
+  bgm.unlock();
   const act = el.dataset.act;
   if (act === 'mute') {
-    audio.toggle();
+    setSound(!audio.enabled);
     ui.invalidate();
     refresh();
     return;
@@ -279,6 +310,7 @@ app.addEventListener('click', (event) => {
     screen = 'title';
     state = null;
     level = null;
+    bgm.setLevel(0);
   }
   refresh();
 });

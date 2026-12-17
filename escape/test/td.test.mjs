@@ -24,6 +24,7 @@ import {
 } from '../js/td/progress.js';
 import { jumpLitCount, levelFromQuery, noteSecretTap } from '../js/td/jump.js';
 import { playfieldInsets } from '../js/td/render.js';
+import { BGM_MUTE_KEY, LEVEL_BGM, createBgm } from '../js/td/bgm.js';
 import {
   createMatch,
   hurt,
@@ -1341,7 +1342,10 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v69/);
+  assert.match(sw, /xingzhu-escape-v70/);
+  assert.match(sw, /audio\/level1-childhood\.mp3/);
+  assert.doesNotMatch(sw, /youtube\.com/);
+  assert.equal(fs.existsSync(path.join(root, 'audio/level1-childhood.mp3')), true);
   assert.match(ui, /enemy\.look \|\| type/);
   assert.match(ui, /enemy\.look \|\| info\.id/);
   assert.doesNotMatch(ui, /sprites\/td\/' \+ type \+ '\.png'/);
@@ -1375,6 +1379,8 @@ test('service worker caches the tower defense', () => {
     'sprites/td/bestie.png',
     'sprites/td/exam.png',
     'js/td/level5.js',
+    'js/td/bgm.js',
+    'audio/level1-childhood.mp3',
     'sprites/td/map5.png',
     'sprites/td/landmark-google.png',
     'sprites/td/landmark-meta.png',
@@ -1388,4 +1394,136 @@ test('service worker caches the tower defense', () => {
     assert.match(sw, new RegExp(file.replace('.', '\\.')));
     assert.equal(fs.existsSync(path.join(root, file)), true, file);
   }
+});
+
+function memoryStorage(seed = {}) {
+  const data = { ...seed };
+  return {
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+    },
+    setItem(key, value) {
+      data[key] = String(value);
+    },
+  };
+}
+
+function bgmHarness(storage = memoryStorage()) {
+  const audio = {
+    log: [],
+    play(src) { this.log.push(['audio', src]); },
+    pause() { this.log.push(['audio-pause']); },
+    stop() { this.log.push(['audio-stop']); },
+  };
+  const youtube = {
+    log: [],
+    play(id) { this.log.push(['yt', id]); },
+    pause() { this.log.push(['yt-pause']); },
+    stop() { this.log.push(['yt-stop']); },
+  };
+  const bgm = createBgm({ audio, youtube, storage });
+  return { bgm, audio, youtube, storage };
+}
+
+test('the top bar has one button for effects and music', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  const hud = ui.slice(ui.indexOf('function hud'), ui.indexOf('function banner'));
+  assert.match(hud, /soundButton\(model, 'icon-btn'\)/);
+  assert.match(hud, /trackPill\(model\)/);
+  assert.doesNotMatch(hud, /data-act="bgm"/);
+  assert.doesNotMatch(ui, /music-btn/);
+  assert.match(ui, /const label = on \? '静音' : '已静音'/);
+  assert.match(ui, /if \(!model\.sound \|\| !model\.trackLabel\) return ''/);
+  assert.equal(LEVEL_BGM[1].short, '♪ 童年情景');
+  assert.equal(LEVEL_BGM[3].short, 'New Boy · 朴树');
+  assert.match(main, /setSound\(!audio\.enabled\)/);
+  assert.match(main, /bgm\.setMuted\(!on\)/);
+});
+
+test('level music config is local on 1, youtube on 3, and silent elsewhere', () => {
+  assert.equal(LEVEL_BGM[1].type, 'audio');
+  assert.equal(LEVEL_BGM[1].src, './audio/level1-childhood.mp3');
+  assert.equal(LEVEL_BGM[1].title, 'Scenes from Childhood (Music Box)');
+  assert.equal(LEVEL_BGM[1].credit, 'Gregor Quendel (CC-BY 4.0)');
+  assert.equal(LEVEL_BGM[2], null);
+  assert.equal(LEVEL_BGM[3].type, 'youtube');
+  assert.equal(LEVEL_BGM[3].videoId, 'qRwuzHcR-wE');
+  assert.equal(LEVEL_BGM[3].fallbackVideoId, 'pi3XR70ysko');
+  assert.equal(LEVEL_BGM[3].title, 'New Boy — 朴树');
+  assert.equal(LEVEL_BGM[4], null);
+  assert.equal(LEVEL_BGM[5], null);
+});
+
+test('level 1 plays the local file only after a gesture, and level 2 stops it', () => {
+  const { bgm, audio, youtube } = bgmHarness();
+  bgm.setLevel(1);
+  assert.equal(audio.log.some((call) => call[0] === 'audio'), false);
+  bgm.unlock();
+  assert.deepEqual(audio.log.filter((call) => call[0] === 'audio').at(-1), ['audio', LEVEL_BGM[1].src]);
+  assert.equal(youtube.log.some((call) => call[0] === 'yt'), false);
+  bgm.setLevel(2);
+  assert.equal(bgm.track, null);
+  assert.equal(audio.log.at(-1)[0], 'audio-stop');
+  assert.equal(youtube.log.at(-1)[0], 'yt-stop');
+  assert.equal(audio.log.filter((call) => call[0] === 'audio').length, 1);
+});
+
+test('level 3 plays YouTube and falls back once when the player errors', () => {
+  const { bgm, audio, youtube } = bgmHarness();
+  bgm.unlock();
+  bgm.setLevel(3);
+  assert.deepEqual(youtube.log.filter((call) => call[0] === 'yt').at(-1), ['yt', 'qRwuzHcR-wE']);
+  assert.equal(audio.log.some((call) => call[0] === 'audio'), false);
+  bgm.onYouTubeError();
+  assert.equal(bgm.videoId, 'pi3XR70ysko');
+  bgm.onYouTubeError();
+  assert.deepEqual(
+    youtube.log.filter((call) => call[0] === 'yt').map((call) => call[1]),
+    ['qRwuzHcR-wE', 'pi3XR70ysko'],
+  );
+  assert.equal(youtube.log.at(-1)[0], 'yt-stop');
+  bgm.onEnded();
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').length, 2);
+});
+
+test('music mute is remembered, and hiding the page pauses until it is visible', () => {
+  const storage = memoryStorage();
+  const { bgm, audio } = bgmHarness(storage);
+  bgm.unlock();
+  bgm.setLevel(1);
+  assert.equal(bgm.toggleMute(), false);
+  assert.equal(bgm.muted, true);
+  assert.equal(storage.getItem(BGM_MUTE_KEY), '1');
+  assert.equal(audio.log.at(-1)[0], 'audio-pause');
+  const remembered = bgmHarness(storage);
+  remembered.bgm.unlock();
+  remembered.bgm.setLevel(1);
+  assert.equal(remembered.audio.log.some((call) => call[0] === 'audio'), false);
+  bgm.setHidden(true);
+  bgm.setHidden(false);
+  assert.equal(audio.log.filter((call) => call[0] === 'audio').length, 1);
+  assert.equal(bgm.toggleMute(), true);
+  assert.equal(storage.getItem(BGM_MUTE_KEY), '0');
+  assert.deepEqual(audio.log.at(-1), ['audio', LEVEL_BGM[1].src]);
+  bgm.setHidden(true);
+  assert.equal(audio.log.at(-1)[0], 'audio-pause');
+  bgm.setHidden(false);
+  assert.deepEqual(audio.log.at(-1), ['audio', LEVEL_BGM[1].src]);
+});
+
+test('a youtube track loops again when it ends, and a silent level does not', () => {
+  const { bgm, youtube } = bgmHarness();
+  bgm.unlock();
+  bgm.setLevel(3);
+  bgm.onEnded();
+  assert.deepEqual(
+    youtube.log.filter((call) => call[0] === 'yt').map((call) => call[1]),
+    ['qRwuzHcR-wE', 'qRwuzHcR-wE'],
+  );
+  bgm.setLevel(5);
+  const plays = youtube.log.filter((call) => call[0] === 'yt').length;
+  bgm.onEnded();
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').length, plays);
+  assert.equal(bgm.track, null);
 });
