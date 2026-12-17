@@ -957,6 +957,7 @@ function drawCake(ctx, level, state) {
       ctx.fillRect(x + dx, foot - 5 + dy, 2, 1);
     }
   }
+  if (state.phase !== 'won') return;
   const spots = CANDLE_LAYOUT[stage] || CANDLE_LAYOUT[0];
   for (let i = 0; i < 5; i++) {
     const [dx, dy] = spots[i];

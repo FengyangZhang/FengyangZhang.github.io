@@ -437,6 +437,13 @@ test('waves introduce one kind at a time and leave a pause', () => {
   assert.ok(cross >= 2 && cross <= 3, String(cross));
 });
 
+test('the map cake stays bare until the level is won', () => {
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  const cake = render.slice(render.indexOf('function drawCake'), render.indexOf('function drawCandle'));
+  assert.match(cake, /if \(state\.phase !== 'won'\) return;/);
+  assert.match(cake, /drawCandle\(/);
+});
+
 test('the joystick ignores a tiny nudge and steers at full throw', () => {
   assert.deepEqual(joystickVector(3, 2, 40, 0.18), { x: 0, y: 0 });
   const full = joystickVector(40, 0, 40, 0.18);
