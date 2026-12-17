@@ -90,6 +90,14 @@ function soundOn() {
   return audio.enabled;
 }
 
+/** One switch for effects and music. The effects key is the saved choice. */
+function setSound(on) {
+  audio.setEnabled(on);
+  bgm.setMuted(!on);
+}
+
+setSound(audio.enabled);
+
 function boss() {
   return state?.enemies.find((enemy) => enemy.boss) || null;
 }
@@ -107,7 +115,7 @@ function refresh() {
     armed,
     info,
     sound: soundOn(),
-    musicOn: !bgm.muted,
+    trackLabel: soundOn() ? (bgm.track?.short || '') : '',
     musicCredit: trackCredit(bgm.track),
     boss: boss(),
   });
@@ -235,13 +243,7 @@ app.addEventListener('click', (event) => {
   bgm.unlock();
   const act = el.dataset.act;
   if (act === 'mute') {
-    audio.toggle();
-    ui.invalidate();
-    refresh();
-    return;
-  }
-  if (act === 'bgm') {
-    bgm.toggleMute();
+    setSound(!audio.enabled);
     ui.invalidate();
     refresh();
     return;

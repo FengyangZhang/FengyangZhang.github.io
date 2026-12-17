@@ -74,7 +74,8 @@ export function createUI(root) {
       banner: model.state?.banner?.text || '',
       countdown: model.state?.countdown == null ? null : Math.ceil(model.state.countdown),
       sound: model.sound,
-      music: model.musicOn ? 1 : 0,
+      track: model.trackLabel || '',
+      music: model.musicCredit || '',
       progress: model.progress.candles.length,
       picker: model.picker ? 1 : 0,
       boss: model.boss ? Math.round(model.boss.hp) : 0,
@@ -221,8 +222,8 @@ function hud(model) {
     '<header class="hud">' +
       '<button class="room" type="button" data-secret><b>' + esc(model.level.name) + '</b><span>' + esc(model.level.place || '守蛋糕') + '</span></button>' +
       candles(model.shownCandles != null ? model.shownCandles : model.progress.candles.length, CANDLE_TOTAL) +
-      '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
-      musicButton(model) +
+      soundButton(model, 'icon-btn') +
+      trackPill(model) +
     '</header>' +
     '<div class="status"><span id="coin-count">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
   );
@@ -413,7 +414,7 @@ function title(model) {
         '<p>坏玩具要来吃蛋糕。守住它，蜡烛才会亮。</p>' +
         candles(model.progress.candles.length, CANDLE_TOTAL) +
         '<button class="btn" data-act="play" data-id="' + focus.id + '">' + playLabel + '</button>' +
-        '<button class="btn ghost" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
+        soundButton(model, 'btn ghost') +
         '<ul>' + rows + '</ul>' +
         '<p class="credit">两岁配乐 ' + esc(trackCredit(LEVEL_BGM[1])) + '</p>' +
       '</div>' +
@@ -421,9 +422,15 @@ function title(model) {
   );
 }
 
-function musicButton(model) {
-  const on = model.musicOn !== false;
+function trackPill(model) {
+  if (!model.sound || !model.trackLabel) return '';
+  return '<span class="track-name">' + esc(model.trackLabel) + '</span>';
+}
+
+function soundButton(model, className) {
+  const on = !!model.sound;
   const credit = model.musicCredit ? ' title="' + esc(model.musicCredit) + '"' : '';
-  return '<button class="icon-btn music-btn" type="button" data-act="bgm" aria-label="' +
-    (on ? '关闭音乐' : '打开音乐') + '"' + credit + '>' + (on ? '🔊' : '🔇') + '</button>';
+  const label = on ? '静音' : '已静音';
+  return '<button class="' + className + '" type="button" data-act="mute" aria-label="' +
+    (on ? '关闭音效和音乐' : '打开音效和音乐') + '"' + credit + '>' + label + '</button>';
 }

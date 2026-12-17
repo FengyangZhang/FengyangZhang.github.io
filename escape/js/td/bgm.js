@@ -8,6 +8,7 @@ export const LEVEL_BGM = {
     type: 'audio',
     src: './audio/level1-childhood.mp3',
     title: 'Scenes from Childhood (Music Box)',
+    short: '♪ 童年情景',
     credit: 'Gregor Quendel (CC-BY 4.0)',
   },
   2: null,
@@ -16,6 +17,7 @@ export const LEVEL_BGM = {
     videoId: 'qRwuzHcR-wE',
     fallbackVideoId: 'pi3XR70ysko',
     title: 'New Boy — 朴树',
+    short: 'New Boy · 朴树',
   },
   4: null,
   5: null,
@@ -107,8 +109,8 @@ export function createBgm({ tracks = LEVEL_BGM, storage = null, audio = null, yo
       unlocked = true;
       apply();
     },
-    toggleMute() {
-      muted = !muted;
+    setMuted(value) {
+      muted = !!value;
       try {
         storage?.setItem(BGM_MUTE_KEY, muted ? '1' : '0');
       } catch {
@@ -116,6 +118,9 @@ export function createBgm({ tracks = LEVEL_BGM, storage = null, audio = null, yo
       }
       apply();
       return !muted;
+    },
+    toggleMute() {
+      return this.setMuted(!muted);
     },
     setHidden(value) {
       hidden = !!value;

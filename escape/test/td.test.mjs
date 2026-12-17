@@ -1425,6 +1425,22 @@ function bgmHarness(storage = memoryStorage()) {
   return { bgm, audio, youtube, storage };
 }
 
+test('the top bar has one button for effects and music', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  const hud = ui.slice(ui.indexOf('function hud'), ui.indexOf('function banner'));
+  assert.match(hud, /soundButton\(model, 'icon-btn'\)/);
+  assert.match(hud, /trackPill\(model\)/);
+  assert.doesNotMatch(hud, /data-act="bgm"/);
+  assert.doesNotMatch(ui, /music-btn/);
+  assert.match(ui, /const label = on \? '静音' : '已静音'/);
+  assert.match(ui, /if \(!model\.sound \|\| !model\.trackLabel\) return ''/);
+  assert.equal(LEVEL_BGM[1].short, '♪ 童年情景');
+  assert.equal(LEVEL_BGM[3].short, 'New Boy · 朴树');
+  assert.match(main, /setSound\(!audio\.enabled\)/);
+  assert.match(main, /bgm\.setMuted\(!on\)/);
+});
+
 test('level music config is local on 1, youtube on 3, and silent elsewhere', () => {
   assert.equal(LEVEL_BGM[1].type, 'audio');
   assert.equal(LEVEL_BGM[1].src, './audio/level1-childhood.mp3');
