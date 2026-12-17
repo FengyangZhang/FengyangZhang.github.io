@@ -2,6 +2,7 @@
 
 import { pointAlong } from './layout.js';
 import { cakeStage } from './sim.js';
+import { spawnGate, spawnOrigin } from './spawn.js';
 
 const FOAM = ['#e7c99a', '#dcb888', '#d2ae78', '#edd4a8', '#e0c090', '#c9a56e'];
 
@@ -596,6 +597,166 @@ function hpBar(ctx, x, y, hp, max, width) {
   ctx.fillRect(x - width / 2, y, width * Math.max(0, hp / max), 3);
 }
 
+function spawnMood(state) {
+  const spawning = state.phase === 'wave' && (
+    (state.queue && state.queue.length > 0) || state.enemies.some((enemy) => enemy.dist < 46)
+  );
+  const prep = state.phase === 'build' || state.phase === 'intro';
+  const t = state.time || 0;
+  const pulse = spawning ? 0.62 + Math.sin(t * 7) * 0.38 : 0.34 + Math.sin(t * 2.1) * 0.1;
+  return { spawning, prep, pulse, t };
+}
+
+function paintToy(ctx, w, h, pulse) {
+  ctx.fillStyle = '#1c120e';
+  ctx.fillRect(-8, -h + 10, 16, h - 10);
+  ctx.fillStyle = '#7a4324';
+  ctx.fillRect(-w / 2, -h + 6, 6, h - 4);
+  ctx.fillRect(w / 2 - 6, -h + 6, 6, h - 4);
+  ctx.fillStyle = '#c98448';
+  ctx.fillRect(-w / 2 + 1, -h + 8, 2, h - 10);
+  ctx.fillRect(w / 2 - 3, -h + 8, 2, h - 10);
+  ctx.fillStyle = '#6b3a22';
+  ctx.fillRect(-w / 2 - 1, -h + 1, w + 2, 6);
+  ctx.fillStyle = '#e8c07a';
+  ctx.fillRect(-w / 2, -h + 2, w, 2);
+  ctx.fillStyle = '#c4483a';
+  ctx.fillRect(-12, -h - 3, 24, 4);
+  ctx.fillRect(-8, -h - 6, 16, 3);
+  ctx.fillRect(-4, -h - 8, 8, 2);
+  ctx.fillStyle = '#ffe08a';
+  ctx.fillRect(-1, -h - 10, 2, 5);
+  ctx.fillRect(-3, -h - 8, 6, 2);
+  ctx.fillStyle = '#fff6e4';
+  ctx.fillRect(-11, -h + 8, 3, 2);
+  ctx.fillRect(8, -h + 8, 3, 2);
+  ctx.fillStyle = 'rgba(255, 200, 120, ' + (0.22 + pulse * 0.5) + ')';
+  ctx.fillRect(-7, -h + 12, 14, 8);
+}
+
+function paintPlay(ctx, w, h, pulse) {
+  ctx.fillStyle = '#2a1c24';
+  ctx.fillRect(-6, -h + 7, 12, h - 7);
+  ctx.fillStyle = '#f2a0b4';
+  ctx.fillRect(-w / 2, -h, w, 4);
+  ctx.fillStyle = '#f0d060';
+  ctx.fillRect(-w / 2 + 2, -h + 4, w - 4, 3);
+  ctx.fillStyle = '#7ecf88';
+  ctx.fillRect(-w / 2 + 3, -h + 7, w - 6, 3);
+  ctx.fillStyle = '#e07090';
+  ctx.fillRect(-w / 2, -h + 3, 4, h - 3);
+  ctx.fillRect(w / 2 - 4, -h + 3, 4, h - 3);
+  ctx.fillStyle = '#fff6e4';
+  ctx.fillRect(-2, -h - 3, 4, 3);
+  ctx.fillStyle = 'rgba(255, 230, 150, ' + (0.22 + pulse * 0.45) + ')';
+  ctx.fillRect(-5, -h + 10, 10, 5);
+}
+
+function paintPortal(ctx, w, h, pulse) {
+  ctx.fillStyle = '#2e2a26';
+  ctx.fillRect(-w / 2, -h, 5, h + 1);
+  ctx.fillRect(w / 2 - 5, -h, 5, h + 1);
+  ctx.fillRect(-w / 2, -h, w, 4);
+  ctx.fillStyle = '#7a7368';
+  ctx.fillRect(-w / 2 + 1, -h + 1, w - 2, 2);
+  ctx.fillStyle = '#140c1c';
+  ctx.fillRect(-5, -h + 5, 10, h - 5);
+  ctx.fillStyle = 'rgba(150, 90, 210, ' + (0.5 + pulse * 0.4) + ')';
+  ctx.fillRect(-4, -h + 7, 8, h - 9);
+  ctx.fillStyle = 'rgba(80, 220, 200, ' + (0.4 + pulse * 0.5) + ')';
+  ctx.fillRect(-2, -h + 9, 3, h - 13);
+  ctx.fillStyle = '#e6d08a';
+  ctx.fillRect(-w / 2 + 1, -h + 6, 2, 2);
+  ctx.fillRect(w / 2 - 3, -h + 9, 2, 2);
+}
+
+function paintSchool(ctx, w, h, pulse, spawning) {
+  ctx.fillStyle = '#8d887e';
+  ctx.fillRect(-w / 2 - 1, -h, w + 2, h + 2);
+  ctx.fillStyle = '#c8c2b6';
+  ctx.fillRect(-w / 2, -h + 1, w, 3);
+  const gap = 2 + (spawning ? 2 : 0);
+  ctx.fillStyle = '#6b3e24';
+  ctx.fillRect(-w / 2 + 2, -h + 6, w / 2 - gap - 1, h - 6);
+  ctx.fillRect(gap, -h + 6, w / 2 - gap - 2, h - 6);
+  ctx.fillStyle = '#1a140e';
+  ctx.fillRect(-gap, -h + 7, gap * 2, h - 8);
+  ctx.fillStyle = '#9ec4dc';
+  ctx.fillRect(-4, -h + 2, 8, 3);
+  ctx.fillStyle = 'rgba(255, 220, 160, ' + (0.12 + pulse * 0.28) + ')';
+  ctx.fillRect(-gap, -h + 8, gap * 2, h - 12);
+  ctx.fillStyle = '#b7b1a6';
+  ctx.fillRect(-w / 2, 1, w, 2);
+}
+
+function paintTunnel(ctx, w, h, pulse) {
+  ctx.fillStyle = '#14181e';
+  ctx.fillRect(-5, -h + 4, 10, h - 4);
+  ctx.fillStyle = '#8e8a82';
+  ctx.fillRect(-w / 2, -h, w, 4);
+  ctx.fillRect(-w / 2, -h + 4, 4, h - 2);
+  ctx.fillRect(w / 2 - 4, -h + 4, 4, h - 2);
+  ctx.fillStyle = '#c4483a';
+  ctx.fillRect(-w / 2 - 1, -h - 3, w + 2, 3);
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i % 2 ? '#1a1a1a' : '#f0c040';
+    ctx.fillRect(-w / 2, -h + 6 + i * 3, 4, 3);
+    ctx.fillRect(w / 2 - 4, -h + 6 + i * 3, 4, 3);
+  }
+  ctx.fillStyle = 'rgba(255, 214, 90, ' + (0.18 + pulse * 0.4) + ')';
+  ctx.fillRect(-4, -h + 6, 8, 4);
+}
+
+const SPAWN_PAINT = {
+  toy: paintToy,
+  play: paintPlay,
+  portal: paintPortal,
+  school: paintSchool,
+  tunnel: paintTunnel,
+};
+
+function drawSpawnChevrons(ctx, gate, pulse) {
+  const hop = 0.35 + pulse * 0.35;
+  for (let i = 0; i < 2; i++) {
+    const dist = 16 + i * 11;
+    ctx.save();
+    ctx.translate(gate.x + Math.cos(gate.angle) * dist, gate.y + Math.sin(gate.angle) * dist);
+    ctx.rotate(gate.angle);
+    ctx.globalAlpha = hop * (1 - i * 0.35);
+    ctx.fillStyle = '#fff1c4';
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-2, -3);
+    ctx.lineTo(-2, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawSpawnGate(ctx, level, state, pass) {
+  const gate = spawnGate(level);
+  if (!gate) return;
+  const mood = spawnMood(state);
+  if (pass === 'back' && mood.prep) drawSpawnChevrons(ctx, gate, mood.pulse);
+  const origin = spawnOrigin(gate);
+  ctx.save();
+  ctx.translate(Math.round(origin.x), Math.round(origin.y));
+  if (pass === 'back') {
+    ctx.fillStyle = 'rgba(42, 28, 16, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, gate.w * 0.42, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.rect(-gate.w / 2 - 4, -gate.h - 8, gate.w + 8, 8);
+    ctx.clip();
+  }
+  const paint = SPAWN_PAINT[gate.theme];
+  if (paint) paint(ctx, gate.w, gate.h, mood.pulse, mood.spawning);
+  ctx.restore();
+}
+
 export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   const { scale, ox, oy } = view;
   const dpr = view.dpr || 1;
@@ -677,6 +838,8 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
     ctx.fillRect(drop.x - 1, drop.y - 1, 2, 2);
   }
 
+  drawSpawnGate(ctx, level, state, 'back');
+
   const actors = state.enemies.map((enemy) => {
     const at = pointAlong(level.points, enemy.dist);
     return { y: at.y, draw: () => drawEnemy(ctx, enemy, at, level.tile, state.time) };
@@ -691,6 +854,7 @@ export function drawWorld(ctx, view, level, state, selectedId, armedId) {
   });
   actors.sort((a, b) => a.y - b.y);
   for (const actor of actors) actor.draw();
+  drawSpawnGate(ctx, level, state, 'front');
 
   for (const shot of state.shots) {
     const hop = shot.kind === 'block' || shot.kind === 'pierce' || shot.kind === 'spark'
