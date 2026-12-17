@@ -1,5 +1,5 @@
 /* Offline cache for /escape/ only. Bump CACHE when assets change. */
-const CACHE = 'xingzhu-escape-v70';
+const CACHE = 'xingzhu-escape-v71';
 
 const ASSETS = [
   './',
@@ -19,6 +19,7 @@ const ASSETS = [
   './js/td/level4.js',
   './js/td/level5.js',
   './js/td/main.js',
+  './js/td/spawn.js',
   './js/td/bgm.js',
   './audio/level1-childhood.mp3',
   './sprites/toddler.png',

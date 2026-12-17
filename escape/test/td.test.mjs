@@ -25,6 +25,7 @@ import {
 import { jumpLitCount, levelFromQuery, noteSecretTap } from '../js/td/jump.js';
 import { playfieldInsets } from '../js/td/render.js';
 import { BGM_MUTE_KEY, LEVEL_BGM, createBgm } from '../js/td/bgm.js';
+import { spawnBounds, spawnGate, hitsSlot } from '../js/td/spawn.js';
 import {
   createMatch,
   hurt,
@@ -1342,7 +1343,7 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v70/);
+  assert.match(sw, /xingzhu-escape-v71/);
   assert.match(sw, /audio\/level1-childhood\.mp3/);
   assert.doesNotMatch(sw, /youtube\.com/);
   assert.equal(fs.existsSync(path.join(root, 'audio/level1-childhood.mp3')), true);
@@ -1424,6 +1425,28 @@ function bgmHarness(storage = memoryStorage()) {
   const bgm = createBgm({ audio, youtube, storage });
   return { bgm, audio, youtube, storage };
 }
+
+test('every level has a spawn gate on the path and off the pads', () => {
+  const themes = ['toy', 'play', 'portal', 'school', 'tunnel'];
+  for (const level of [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5]) {
+    const gate = spawnGate(level);
+    assert.ok(gate, level.id);
+    assert.equal(themes.includes(gate.theme), true, level.id);
+    const a = level.points[0];
+    const b = level.points[1];
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const turn = Math.atan2(Math.sin(gate.angle - angle), Math.cos(gate.angle - angle));
+    assert.ok(Math.abs(turn) < 0.001, level.id);
+    assert.ok(Math.hypot(gate.x - a.x, gate.y - a.y) < 30, level.id);
+    const box = spawnBounds(gate);
+    assert.ok(box.right - box.left >= 16 && box.bottom - box.top >= 12, level.id);
+    assert.ok(box.left >= 0 && box.top >= 0 && box.right <= level.mapW && box.bottom <= level.mapH, level.id);
+    for (const slot of level.slots) {
+      assert.equal(hitsSlot(gate, slot, level.tile), false, level.id + ' ' + slot.id);
+    }
+  }
+  assert.equal(new Set([LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5].map((level) => spawnGate(level).theme)).size, 5);
+});
 
 test('the top bar has one button for effects and music', () => {
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
