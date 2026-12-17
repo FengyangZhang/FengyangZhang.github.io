@@ -197,7 +197,7 @@ function unlockCard(state) {
 
 function guide(state, level) {
   if (!state.guide || state.enemyTip || state.cloakHint) return '';
-  const lines = level.guide || ['点地板让她走过去，她会自己扔积木', '点木头台子放帮手'];
+  const lines = level.guide || ['左下角轮盘移动，她会自己扔积木', '点木头台子放帮手'];
   return '<div class="toast guide">' + lines.map(esc).join('<br>') + '</div>';
 }
 

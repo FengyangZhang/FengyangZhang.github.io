@@ -29,7 +29,10 @@ import { spawnBounds, spawnGate, hitsSlot } from '../js/td/spawn.js';
 import {
   createMatch,
   hurt,
+  joystickVector,
+  mapTapKind,
   moveHero,
+  steerHero,
   placeTower,
   dismissUnlock,
   levelNumber,
@@ -433,6 +436,50 @@ test('waves introduce one kind at a time and leave a pause', () => {
   assert.ok(times[times.length - 1] - times[0] > 4);
   const cross = LEVEL1.mapH / LEVEL1.hero.speed;
   assert.ok(cross >= 2 && cross <= 3, String(cross));
+});
+
+test('the map cake stays bare until the level is won', () => {
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  const cake = render.slice(render.indexOf('function drawCake'), render.indexOf('function drawCandle'));
+  assert.match(cake, /if \(state\.phase !== 'won'\) return;/);
+  assert.match(cake, /drawCandle\(/);
+});
+
+test('the joystick ignores a tiny nudge and steers at full throw', () => {
+  assert.deepEqual(joystickVector(3, 2, 40, 0.18), { x: 0, y: 0 });
+  const full = joystickVector(40, 0, 40, 0.18);
+  assert.ok(full.x > 0.99 && Math.abs(full.y) < 0.001);
+  const half = joystickVector(20, 0, 40, 0.18);
+  assert.ok(half.x > 0.3 && half.x < 0.5);
+  const diagonal = joystickVector(30, 30, 40, 0.18);
+  assert.ok(Math.hypot(diagonal.x, diagonal.y) <= 1);
+  assert.ok(Math.abs(diagonal.x - diagonal.y) < 0.001);
+});
+
+test('steering walks the hero and a released stick stops her', () => {
+  const state = fresh();
+  state.phase = 'build';
+  state.hero.x = 180;
+  state.hero.y = 400;
+  steerHero(state, LEVEL1, 1, 0);
+  for (let i = 0; i < 8; i++) step(state, LEVEL1, 0.05);
+  assert.ok(state.hero.x > 220);
+  const stopped = state.hero.x;
+  steerHero(state, LEVEL1, 0, 0);
+  step(state, LEVEL1, 0.2);
+  assert.ok(Math.abs(state.hero.x - stopped) < 0.01);
+  assert.equal(state.hero.steer, null);
+});
+
+test('an empty map tap dismisses and does not walk', () => {
+  assert.equal(mapTapKind({}), 'dismiss');
+  assert.equal(mapTapKind({ slot: true, enemy: true }), 'slot');
+  assert.equal(mapTapKind({ enemy: true }), 'enemy');
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  const down = main.slice(main.indexOf("canvas.addEventListener('pointerdown'"), main.indexOf("canvas.addEventListener('pointerup'"));
+  assert.doesNotMatch(down, /moveHero/);
+  assert.match(main, /steerHero/);
+  assert.match(main, /data-stick/);
 });
 
 test('the toddler walks around furniture and stops cleanly', () => {
