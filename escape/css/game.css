@@ -51,10 +51,28 @@ html, body {
   right: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: calc(8px + var(--safe-t)) 10px 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: calc(8px + var(--safe-t)) 8px 8px;
   background: linear-gradient(#1a120c, rgba(26, 18, 12, 0));
 }
+.hud .room { min-width: 0; flex: 0 1 auto; }
+.hud .room b, .hud .room span { white-space: nowrap; }
+.hud .candle-row { flex: 0 0 auto; }
+.hud .icon-btn { flex: 0 0 auto; padding: 0 8px; }
+.music-btn { min-width: 40px; padding: 0 6px; font-size: 18px; line-height: 1; }
+.yt-bgm {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0.01;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.yt-bgm iframe { width: 1px; height: 1px; border: 0; }
 .room, .candle-row, .status, .dock, .sheet, .card {
   background: var(--panel);
   border: 3px solid var(--line);
@@ -632,6 +650,12 @@ button.room {
 .card .btn { width: 100%; margin-top: 8px; }
 .card ul { list-style: none; padding: 0; text-align: left; }
 .card li { padding: 4px 0; border-top: 2px solid #e7c48a; }
+.credit {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6b4228;
+}
 .grow {
   position: absolute;
   inset: 0;

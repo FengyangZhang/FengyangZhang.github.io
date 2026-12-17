@@ -1,5 +1,6 @@
 /** DOM chrome around the canvas. The fight itself stays on the canvas. */
 
+import { LEVEL_BGM, trackCredit } from './bgm.js';
 import { CANDLE_TOTAL } from './progress.js';
 import { CAMPAIGN, GROW, campaignEnding } from './levels.js';
 import { levelSkills } from './sim.js';
@@ -73,6 +74,7 @@ export function createUI(root) {
       banner: model.state?.banner?.text || '',
       countdown: model.state?.countdown == null ? null : Math.ceil(model.state.countdown),
       sound: model.sound,
+      music: model.musicOn ? 1 : 0,
       progress: model.progress.candles.length,
       picker: model.picker ? 1 : 0,
       boss: model.boss ? Math.round(model.boss.hp) : 0,
@@ -220,6 +222,7 @@ function hud(model) {
       '<button class="room" type="button" data-secret><b>' + esc(model.level.name) + '</b><span>' + esc(model.level.place || '守蛋糕') + '</span></button>' +
       candles(model.shownCandles != null ? model.shownCandles : model.progress.candles.length, CANDLE_TOTAL) +
       '<button class="icon-btn" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
+      musicButton(model) +
     '</header>' +
     '<div class="status"><span id="coin-count">币 ' + state.coins + ' · 第' + waveNo + '/' + model.level.waves.length + '波</span></div>'
   );
@@ -412,7 +415,15 @@ function title(model) {
         '<button class="btn" data-act="play" data-id="' + focus.id + '">' + playLabel + '</button>' +
         '<button class="btn ghost" data-act="mute">' + (model.sound ? '静音' : '开声音') + '</button>' +
         '<ul>' + rows + '</ul>' +
+        '<p class="credit">两岁配乐 ' + esc(trackCredit(LEVEL_BGM[1])) + '</p>' +
       '</div>' +
     '</div>'
   );
+}
+
+function musicButton(model) {
+  const on = model.musicOn !== false;
+  const credit = model.musicCredit ? ' title="' + esc(model.musicCredit) + '"' : '';
+  return '<button class="icon-btn music-btn" type="button" data-act="bgm" aria-label="' +
+    (on ? '关闭音乐' : '打开音乐') + '"' + credit + '>' + (on ? '🔊' : '🔇') + '</button>';
 }
