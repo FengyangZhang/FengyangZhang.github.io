@@ -21,7 +21,9 @@ import {
   createMatch,
   dismissIntro,
   levelNumber,
+  joystickVector,
   moveHero,
+  steerHero,
   placeTower,
   sellTower,
   skipBreak,
@@ -34,6 +36,67 @@ import {
   upgradeTower,
 } from './sim.js';
 import { createUI } from './ui.js';
+
+const stickEl = document.createElement('div');
+stickEl.className = 'stick';
+stickEl.hidden = true;
+stickEl.setAttribute('data-stick', '');
+stickEl.innerHTML = '<i class="stick-ring"></i><b class="stick-knob"></b>';
+document.body.appendChild(stickEl);
+const stickKnob = stickEl.querySelector('.stick-knob');
+const stickState = { id: null, x: 0, y: 0 };
+
+function paintStick() {
+  const playing = screen === 'play' && state && state.phase !== 'intro' && state.phase !== 'won' && state.phase !== 'lost';
+  stickEl.hidden = !playing;
+  if (!playing && state?.hero?.steer) steerHero(state, level, 0, 0);
+  stickEl.classList.toggle('on', stickState.id != null);
+  stickKnob.style.transform = 'translate(' + stickState.x.toFixed(1) + 'px,' + stickState.y.toFixed(1) + 'px)';
+}
+
+function applyStick(event) {
+  const rect = stickEl.getBoundingClientRect();
+  const radius = rect.width * 0.36;
+  const vector = joystickVector(event.clientX - (rect.left + rect.width / 2), event.clientY - (rect.top + rect.height / 2), radius, 0.18);
+  stickState.x = vector.x * radius;
+  stickState.y = vector.y * radius;
+  if (state && level) steerHero(state, level, vector.x, vector.y);
+  paintStick();
+}
+
+function releaseStick() {
+  stickState.id = null;
+  stickState.x = 0;
+  stickState.y = 0;
+  if (state && level) steerHero(state, level, 0, 0);
+  paintStick();
+}
+
+stickEl.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  audio.unlock();
+  bgm.unlock();
+  stickEl.setPointerCapture(event.pointerId);
+  stickState.id = event.pointerId;
+  applyStick(event);
+});
+stickEl.addEventListener('pointermove', (event) => {
+  if (stickState.id !== event.pointerId) return;
+  event.preventDefault();
+  event.stopPropagation();
+  applyStick(event);
+});
+stickEl.addEventListener('pointerup', (event) => {
+  if (stickState.id !== event.pointerId) return;
+  event.preventDefault();
+  event.stopPropagation();
+  releaseStick();
+});
+stickEl.addEventListener('pointercancel', (event) => {
+  if (stickState.id !== event.pointerId) return;
+  releaseStick();
+});
 
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -119,6 +182,7 @@ function refresh() {
     musicCredit: trackCredit(bgm.track),
     boss: boss(),
   });
+  paintStick();
 }
 
 function shouldGrow(id) {
@@ -365,16 +429,9 @@ canvas.addEventListener('pointerdown', (event) => {
   }
   if (!slot) {
     selected = onHero ? 'hero' : null;
-    if (!onHero) armed = null;
-    moveHero(state, level, map.x, map.y);
+    armed = null;
+    refresh();
   }
-});
-
-canvas.addEventListener('pointermove', (event) => {
-  if (!pointer || pointer.id !== event.pointerId || pointer.slot) return;
-  const rect = canvas.getBoundingClientRect();
-  const map = screenToMap(event.clientX - rect.left, event.clientY - rect.top, mapView);
-  moveHero(state, level, map.x, map.y);
 });
 
 canvas.addEventListener('pointerup', (event) => {

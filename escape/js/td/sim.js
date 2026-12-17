@@ -637,6 +637,68 @@ function findPath(level, from, goal) {
   return [{ x: goal.px, y: goal.py }];
 }
 
+/** Stick offset to a unit direction. Inside the deadzone the hero does not drift. */
+export function joystickVector(dx, dy, radius = 1, deadzone = 0.18) {
+  if (!(radius > 0)) return { x: 0, y: 0 };
+  const dist = Math.hypot(dx, dy);
+  if (dist <= radius * deadzone) return { x: 0, y: 0 };
+  const clamped = Math.min(dist, radius);
+  const power = (clamped / radius - deadzone) / (1 - deadzone);
+  return { x: (dx / dist) * power, y: (dy / dist) * power };
+}
+
+/** What a tap on the map should do. Empty ground never walks the hero. */
+export function mapTapKind({ slot = false, enemy = false } = {}) {
+  if (slot) return 'slot';
+  if (enemy) return 'enemy';
+  return 'dismiss';
+}
+
+export function steerHero(state, level, vx, vy) {
+  const hero = state?.hero;
+  if (!hero) return;
+  if (!level || state.phase === 'won' || state.phase === 'lost' || state.phase === 'intro') {
+    hero.steer = null;
+    return;
+  }
+  const power = Math.hypot(vx, vy);
+  hero.path = null;
+  hero.dest = null;
+  hero.mark = null;
+  if (power < 0.001) {
+    hero.steer = null;
+    return;
+  }
+  hero.steer = { x: vx / power, y: vy / power, power: Math.min(1, power) };
+}
+
+function heroCanStand(level, x, y) {
+  const margin = 8;
+  if (x < margin || y < margin || x > level.mapW - margin || y > level.mapH - margin) return false;
+  const cell = cellOf(x, y, level.tile);
+  return !blockedAt(level, cell.x, cell.y);
+}
+
+function slideHero(state, level, dt) {
+  const hero = state.hero;
+  const steer = hero.steer;
+  if (!steer) return false;
+  const stepDist = level.hero.speed * steer.power * dt;
+  const nx = hero.x + steer.x * stepDist;
+  const ny = hero.y + steer.y * stepDist;
+  if (heroCanStand(level, nx, ny)) {
+    hero.x = nx;
+    hero.y = ny;
+  } else if (heroCanStand(level, nx, hero.y)) {
+    hero.x = nx;
+  } else if (heroCanStand(level, hero.x, ny)) {
+    hero.y = ny;
+  }
+  if (Math.abs(steer.x) > Math.abs(steer.y)) hero.facing = steer.x >= 0 ? 'right' : 'left';
+  else if (Math.abs(steer.y) > 0.2) hero.facing = steer.y >= 0 ? 'down' : 'up';
+  return true;
+}
+
 export function moveHero(state, level, x, y) {
   if (state.phase === 'won' || state.phase === 'lost' || state.phase === 'intro') return;
   const goal = nearestOpen(level, x, y);
@@ -771,7 +833,7 @@ export function step(state, level, dt) {
     }
   }
   state.fx = state.fx.filter((fx) => fx.life > 0);
-  walkHero(state, level, dt);
+  if (!slideHero(state, level, dt)) walkHero(state, level, dt);
   collectDrops(state, level);
   const heroEarly = state.hero;
   if (heroEarly.toss > 0) heroEarly.toss = Math.max(0, heroEarly.toss - dt);

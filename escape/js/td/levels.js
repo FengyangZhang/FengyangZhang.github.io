@@ -70,7 +70,7 @@ export const LEVEL1 = {
   blocked: BLOCKED,
   place: '守蛋糕',
   winLine: '第一支蜡烛点着了。',
-  guide: ['点地板让她走过去，她会自己扔积木', '点木头台子放帮手'],
+  guide: ['左下角轮盘移动，她会自己扔积木', '点木头台子放帮手'],
   hero: { speed: 240, range: 82, damage: 8, cooldown: 0.5, shotSpeed: 240 },
   helpers: [
     {
@@ -183,7 +183,7 @@ export const LEVEL2 = {
   breakTime: 9,
   place: '幼儿园',
   winLine: '第二支蜡烛点着了。',
-  guide: ['点地板，她会跑过去，积木扔得更远', '点木头台子放帮手'],
+  guide: ['左下角轮盘移动，积木扔得更远', '点木头台子放帮手'],
   pathColors: ['#fff6e0', '#ffe9b8', '#fff1cc', '#f6e2b4', '#fff8ea', '#ffe3c2'],
   hero: { speed: 250, range: 118, damage: 9, cooldown: 0.48, shotSpeed: 300, coinMult: 2 },
   helpers: [
@@ -333,7 +333,7 @@ export const LEVEL3 = {
   breakTime: 9,
   place: '魔法城堡',
   winLine: '第三支蜡烛点着了。',
-  guide: ['点地板，她会用小魔杖打过去', '点木头台子放帮手'],
+  guide: ['左下角轮盘移动，她会用小魔杖打过去', '点木头台子放帮手'],
   pathColors: ['#f4e2b4', '#e6cf96', '#f8e8c4', '#dcc48a', '#f3ddb0', '#c9b07a'],
   hero: { speed: 258, range: 140, damage: 11, cooldown: 0.44, shotSpeed: 340, coinMult: 2 },
   helpers: [
@@ -498,7 +498,7 @@ export const LEVEL4 = {
   breakTime: 9,
   place: '高中校园',
   winLine: '第四支蜡烛点着了。',
-  guide: ['点地板，她会把笔袋扔过去', '点木头台子放帮手'],
+  guide: ['左下角轮盘移动，她会把笔袋扔过去', '点木头台子放帮手'],
   pathColors: ['#e7dcc8', '#d9cdb8', '#f0e6d4', '#cfc3ae', '#e4d9c6', '#d4c6b0'],
   hero: { speed: 264, range: 150, damage: 13, cooldown: 0.42, shotSpeed: 360, coinMult: 2 },
   helpers: [
@@ -674,7 +674,7 @@ export const LEVEL5 = {
   breakTime: 9,
   place: '硅谷',
   winLine: '第五支蜡烛点着了。',
-  guide: ['点地板，她会把工牌扔过去', '点木头台子放帮手'],
+  guide: ['左下角轮盘移动，她会把工牌扔过去', '点木头台子放帮手'],
   pathColors: ['#9aa0a6', '#8b9198', '#a8aeb4', '#7e858c', '#b0b6bb', '#9399a0'],
   hero: { speed: 272, range: 158, damage: 15, cooldown: 0.4, shotSpeed: 380, coinMult: 2 },
   helpers: [
