@@ -24,7 +24,7 @@ import {
 } from '../js/td/progress.js';
 import { jumpLitCount, levelFromQuery, noteSecretTap } from '../js/td/jump.js';
 import { playfieldInsets } from '../js/td/render.js';
-import { BGM_MUTE_KEY, LEVEL_BGM, createBgm } from '../js/td/bgm.js';
+import { BGM_MUTE_KEY, LEVEL_BGM, VICTORY_BGM, createBgm } from '../js/td/bgm.js';
 import { spawnBounds, spawnGate, hitsSlot } from '../js/td/spawn.js';
 import {
   createMatch,
@@ -1390,7 +1390,7 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v72/);
+  assert.match(sw, /xingzhu-escape-v73/);
   assert.match(sw, /audio\/level1-childhood\.mp3/);
   assert.doesNotMatch(sw, /youtube\.com/);
   assert.equal(fs.existsSync(path.join(root, 'audio/level1-childhood.mp3')), true);
@@ -1625,4 +1625,38 @@ test('a youtube track loops again when it ends, and a silent level does not', ()
   bgm.onEnded();
   assert.equal(youtube.log.filter((call) => call[0] === 'yt').length, plays);
   assert.equal(bgm.track, null);
+});
+
+test('the birthday song is only the finale track', () => {
+  assert.equal(VICTORY_BGM.type, 'youtube');
+  assert.equal(VICTORY_BGM.videoId, 'eJbAvGXVYwM');
+  assert.equal(VICTORY_BGM.fallbackVideoId, 'eqpZMW2riJc');
+  assert.equal(VICTORY_BGM.label, '♪ 生日快乐');
+  assert.equal(VICTORY_BGM.short, '♪ 生日快乐');
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  assert.match(main, /if \(campaignEnding\(level\)\) bgm\.playVictory\(\)/);
+});
+
+test('winning the campaign swaps level 5 for the birthday song and can leave it', () => {
+  const { bgm, youtube } = bgmHarness();
+  bgm.unlock();
+  bgm.setLevel(5);
+  bgm.onYouTubeError();
+  assert.equal(bgm.videoId, LEVEL_BGM[5].fallbackVideoId);
+  bgm.playVictory();
+  assert.equal(bgm.videoId, VICTORY_BGM.videoId);
+  assert.equal(bgm.track.short, '♪ 生日快乐');
+  bgm.onEnded();
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').at(-1)[1], VICTORY_BGM.videoId);
+  bgm.onYouTubeError();
+  assert.equal(bgm.videoId, VICTORY_BGM.fallbackVideoId);
+  bgm.setMuted(true);
+  assert.equal(youtube.log.at(-1)[0], 'yt-pause');
+  bgm.setMuted(false);
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').at(-1)[1], VICTORY_BGM.fallbackVideoId);
+  bgm.setLevel(2);
+  assert.equal(bgm.videoId, LEVEL_BGM[2].videoId);
+  bgm.setLevel(0);
+  assert.equal(bgm.track, null);
+  assert.equal(youtube.log.at(-1)[0], 'yt-stop');
 });

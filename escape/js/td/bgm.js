@@ -41,6 +41,16 @@ export const LEVEL_BGM = {
   },
 };
 
+/** Plays only on the screen after all five birthdays are cleared. */
+export const VICTORY_BGM = {
+  type: 'youtube',
+  videoId: 'eJbAvGXVYwM',
+  fallbackVideoId: 'eqpZMW2riJc',
+  title: '生日快乐歌',
+  short: '♪ 生日快乐',
+  label: '♪ 生日快乐',
+};
+
 export function trackCredit(track) {
   if (!track) return '';
   if (track.title && track.credit) return track.title + ' — ' + track.credit;
@@ -59,7 +69,13 @@ function readMuted(storage) {
  * Playback decisions only. `audio` and `youtube` are tiny players:
  * play(idOrSrc), pause(), stop(). Tests pass fakes; the page passes DOM players.
  */
-export function createBgm({ tracks = LEVEL_BGM, storage = null, audio = null, youtube = null } = {}) {
+export function createBgm({
+  tracks = LEVEL_BGM,
+  victory = VICTORY_BGM,
+  storage = null,
+  audio = null,
+  youtube = null,
+} = {}) {
   let muted = readMuted(storage);
   let unlocked = false;
   let hidden = false;
@@ -107,9 +123,9 @@ export function createBgm({ tracks = LEVEL_BGM, storage = null, audio = null, yo
     get videoId() {
       return videoId;
     },
-    /** Start this campaign level. `0` (or anything unmapped) stops both players. */
+    /** Start this campaign level. `0` stops both players. `'victory'` is the finale song. */
     setLevel(levelNumber) {
-      const next = tracks[levelNumber] ?? null;
+      const next = levelNumber === 'victory' ? victory : (tracks[levelNumber] ?? null);
       const same = next && track && next.type === track.type && (
         (next.type === 'audio' && next.src === track.src)
         || (next.type === 'youtube' && next.videoId === track.videoId)
@@ -121,6 +137,10 @@ export function createBgm({ tracks = LEVEL_BGM, storage = null, audio = null, yo
       }
       failed = false;
       apply();
+    },
+    /** Stop the level track and play the birthday song. */
+    playVictory() {
+      this.setLevel('victory');
     },
     /** Call from a tap or click. iOS will not start sound before this. */
     unlock() {

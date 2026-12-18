@@ -508,6 +508,20 @@ button.room {
   padding: 10px 12px;
 }
 .sheet.end h2 { font-size: 22px; margin: 4px 0; }
+.finale-sound {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  left: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.finale-sound .icon-btn,
+.finale-sound .track-name { pointer-events: auto; }
 .finale-screen {
   position: absolute;
   inset: 0;
