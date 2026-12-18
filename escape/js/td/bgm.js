@@ -11,16 +11,34 @@ export const LEVEL_BGM = {
     short: '♪ 童年情景',
     credit: 'Gregor Quendel (CC-BY 4.0)',
   },
-  2: null,
+  2: {
+    type: 'youtube',
+    videoId: 'zxgYFKERwl0',
+    fallbackVideoId: 'frSrRzEJoE4',
+    title: 'ドラえもんのうた',
+    short: '♪ 哆啦A梦',
+  },
   3: {
+    type: 'youtube',
+    videoId: 'pMHCp0sg7gg',
+    fallbackVideoId: 'RNsyie-_vtw',
+    title: "Hedwig's Theme",
+    short: '♪ 霍格沃茨',
+  },
+  4: {
     type: 'youtube',
     videoId: 'qRwuzHcR-wE',
     fallbackVideoId: 'pi3XR70ysko',
     title: 'New Boy — 朴树',
-    short: 'New Boy · 朴树',
+    short: '♪ New Boy',
   },
-  4: null,
-  5: null,
+  5: {
+    type: 'youtube',
+    videoId: '1CC4ucdhM5c',
+    fallbackVideoId: 'ovokkZZzkaw',
+    title: 'GTA 6 Theme',
+    short: '♪ GTA 6',
+  },
 };
 
 export function trackCredit(track) {
@@ -287,7 +305,11 @@ export function createYouTubePlayer({ onError, onEnded } = {}) {
   }
 
   return {
-    /** Same-video playback is synchronous, so a tap can call playVideo(). */
+    /**
+     * Same-video playback is synchronous, so a tap can call playVideo().
+     * A different id rebuilds the player, including `playlist`, so ENDED
+     * loops that id and not whichever video created the first iframe.
+     */
     play(videoId) {
       autostart = true;
       if (player && ready && currentId === videoId) {
