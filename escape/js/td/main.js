@@ -2,7 +2,7 @@
 
 import { createAudio } from '../engine/audio.js';
 import { createBgm, createHtmlAudio, createYouTubePlayer, trackCredit } from './bgm.js';
-import { CAMPAIGN, GROW, getLevel } from './levels.js';
+import { CAMPAIGN, GROW, campaignEnding, getLevel } from './levels.js';
 import { jumpLitCount, levelFromQuery, noteSecretTap } from './jump.js';
 
 function litAtStart(progress, level) {
@@ -246,6 +246,7 @@ function rewardIfWon() {
   state.rewarded = true;
   grantCandle(progress, level.candle);
   saveProgress(localStorage, progress);
+  if (campaignEnding(level)) bgm.playVictory();
 }
 
 let coinFlies = 0;

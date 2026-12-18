@@ -132,6 +132,7 @@ function finale(model) {
   const ending = campaignEnding(model.level);
   return (
     '<div class="finale-screen">' +
+      '<div class="finale-sound">' + soundButton(model, 'icon-btn') + trackPill(model) + '</div>' +
       '<div class="finale-card">' +
         '<p class="eyebrow">通关</p>' +
         '<img class="finale-cake" src="sprites/td/cake-0.png" alt="">' +
