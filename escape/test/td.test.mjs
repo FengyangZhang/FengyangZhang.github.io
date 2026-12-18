@@ -1390,7 +1390,7 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v71/);
+  assert.match(sw, /xingzhu-escape-v72/);
   assert.match(sw, /audio\/level1-childhood\.mp3/);
   assert.doesNotMatch(sw, /youtube\.com/);
   assert.equal(fs.existsSync(path.join(root, 'audio/level1-childhood.mp3')), true);
@@ -1506,43 +1506,49 @@ test('the top bar has one button for effects and music', () => {
   assert.match(ui, /const label = on \? '静音' : '已静音'/);
   assert.match(ui, /if \(!model\.sound \|\| !model\.trackLabel\) return ''/);
   assert.equal(LEVEL_BGM[1].short, '♪ 童年情景');
-  assert.equal(LEVEL_BGM[3].short, 'New Boy · 朴树');
+  assert.equal(LEVEL_BGM[2].short, '♪ 哆啦A梦');
+  assert.equal(LEVEL_BGM[3].short, '♪ 霍格沃茨');
+  assert.equal(LEVEL_BGM[4].short, '♪ New Boy');
+  assert.equal(LEVEL_BGM[5].short, '♪ GTA 6');
   assert.match(main, /setSound\(!audio\.enabled\)/);
   assert.match(main, /bgm\.setMuted\(!on\)/);
 });
 
-test('level music config is local on 1, youtube on 3, and silent elsewhere', () => {
+test('every level has its soundtrack', () => {
   assert.equal(LEVEL_BGM[1].type, 'audio');
   assert.equal(LEVEL_BGM[1].src, './audio/level1-childhood.mp3');
   assert.equal(LEVEL_BGM[1].title, 'Scenes from Childhood (Music Box)');
   assert.equal(LEVEL_BGM[1].credit, 'Gregor Quendel (CC-BY 4.0)');
-  assert.equal(LEVEL_BGM[2], null);
-  assert.equal(LEVEL_BGM[3].type, 'youtube');
-  assert.equal(LEVEL_BGM[3].videoId, 'qRwuzHcR-wE');
-  assert.equal(LEVEL_BGM[3].fallbackVideoId, 'pi3XR70ysko');
-  assert.equal(LEVEL_BGM[3].title, 'New Boy — 朴树');
-  assert.equal(LEVEL_BGM[4], null);
-  assert.equal(LEVEL_BGM[5], null);
+  assert.equal(LEVEL_BGM[1].short, '♪ 童年情景');
+  assert.deepEqual(
+    [2, 3, 4, 5].map((n) => [LEVEL_BGM[n].videoId, LEVEL_BGM[n].fallbackVideoId, LEVEL_BGM[n].short]),
+    [
+      ['zxgYFKERwl0', 'frSrRzEJoE4', '♪ 哆啦A梦'],
+      ['pMHCp0sg7gg', 'RNsyie-_vtw', '♪ 霍格沃茨'],
+      ['qRwuzHcR-wE', 'pi3XR70ysko', '♪ New Boy'],
+      ['1CC4ucdhM5c', 'ovokkZZzkaw', '♪ GTA 6'],
+    ],
+  );
 });
 
-test('level 1 plays the local file only after a gesture, and level 2 stops it', () => {
+test('level 1 plays the local file only after a gesture, and leaving it stops the players', () => {
   const { bgm, audio, youtube } = bgmHarness();
   bgm.setLevel(1);
   assert.equal(audio.log.some((call) => call[0] === 'audio'), false);
   bgm.unlock();
   assert.deepEqual(audio.log.filter((call) => call[0] === 'audio').at(-1), ['audio', LEVEL_BGM[1].src]);
   assert.equal(youtube.log.some((call) => call[0] === 'yt'), false);
-  bgm.setLevel(2);
+  bgm.setLevel(0);
   assert.equal(bgm.track, null);
   assert.equal(audio.log.at(-1)[0], 'audio-stop');
   assert.equal(youtube.log.at(-1)[0], 'yt-stop');
   assert.equal(audio.log.filter((call) => call[0] === 'audio').length, 1);
 });
 
-test('level 3 plays YouTube and falls back once when the player errors', () => {
+test('level 4 plays New Boy and falls back once when the player errors', () => {
   const { bgm, audio, youtube } = bgmHarness();
   bgm.unlock();
-  bgm.setLevel(3);
+  bgm.setLevel(4);
   assert.deepEqual(youtube.log.filter((call) => call[0] === 'yt').at(-1), ['yt', 'qRwuzHcR-wE']);
   assert.equal(audio.log.some((call) => call[0] === 'audio'), false);
   bgm.onYouTubeError();
@@ -1555,6 +1561,29 @@ test('level 3 plays YouTube and falls back once when the player errors', () => {
   assert.equal(youtube.log.at(-1)[0], 'yt-stop');
   bgm.onEnded();
   assert.equal(youtube.log.filter((call) => call[0] === 'yt').length, 2);
+});
+
+test('switching youtube levels plays the new song and loops that one', () => {
+  const { bgm, youtube } = bgmHarness();
+  bgm.unlock();
+  for (const level of [2, 3, 4, 5]) bgm.setLevel(level);
+  assert.deepEqual(
+    youtube.log.filter((call) => call[0] === 'yt').map((call) => call[1]),
+    [2, 3, 4, 5].map((level) => LEVEL_BGM[level].videoId),
+  );
+  bgm.onYouTubeError();
+  assert.equal(bgm.videoId, LEVEL_BGM[5].fallbackVideoId);
+  bgm.onEnded();
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').at(-1)[1], LEVEL_BGM[5].fallbackVideoId);
+  bgm.setLevel(2);
+  assert.equal(bgm.videoId, LEVEL_BGM[2].videoId);
+  bgm.onYouTubeError();
+  assert.equal(bgm.videoId, LEVEL_BGM[2].fallbackVideoId);
+  bgm.onEnded();
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').at(-1)[1], LEVEL_BGM[2].fallbackVideoId);
+  bgm.setLevel(4);
+  bgm.onEnded();
+  assert.equal(youtube.log.filter((call) => call[0] === 'yt').at(-1)[1], LEVEL_BGM[4].videoId);
 });
 
 test('music mute is remembered, and hiding the page pauses until it is visible', () => {
@@ -1589,9 +1618,9 @@ test('a youtube track loops again when it ends, and a silent level does not', ()
   bgm.onEnded();
   assert.deepEqual(
     youtube.log.filter((call) => call[0] === 'yt').map((call) => call[1]),
-    ['qRwuzHcR-wE', 'qRwuzHcR-wE'],
+    ['pMHCp0sg7gg', 'pMHCp0sg7gg'],
   );
-  bgm.setLevel(5);
+  bgm.setLevel(0);
   const plays = youtube.log.filter((call) => call[0] === 'yt').length;
   bgm.onEnded();
   assert.equal(youtube.log.filter((call) => call[0] === 'yt').length, plays);
