@@ -2,7 +2,7 @@
 
 import { ROOMS } from '../data/rooms.js';
 
-export const SAVE_KEY = 'xingzhu-escape-v1';
+export const SAVE_KEY = 'xingzhu-wythbd-v1';
 
 export function blankState() {
   return {

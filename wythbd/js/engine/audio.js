@@ -1,6 +1,6 @@
 /** Tiny synthesized effects. On until the player hits mute. */
 
-const SOUND_KEY = 'xingzhu-escape-sound';
+const SOUND_KEY = 'xingzhu-wythbd-sound';
 
 export function createAudio() {
   let enabled = true;
@@ -120,7 +120,7 @@ export function createAudio() {
     toggle() {
       return this.setEnabled(!enabled);
     },
-    /** Tower defense stays quiet. The escape rooms still use the soft pad. */
+    /** Tower defense stays quiet. The older rooms still use the soft pad. */
     noPad() {
       music = false;
       stopPad();
@@ -222,9 +222,67 @@ export function createAudio() {
       tone(330, 0.06, 'triangle', 0.02, true);
     },
     boss() {
-      tone(110, 0.16, 'triangle', 0.04);
-      setTimeout(() => tone(82, 0.22, 'sawtooth', 0.018), 120);
-      buzz(18);
+      this.bossSpawn();
+    },
+    /** Heavy footsteps when a boss walks onto the map. Phone speakers still hear the mid-low punch. */
+    bossSpawn() {
+      if (!enabled) return;
+      if (!allow('bossSpawn', 400)) return;
+      const ac = context();
+      if (!ac) return;
+      const t0 = ac.currentTime;
+      const steps = [
+        { at: 0, from: 88, to: 32, gain: 0.18 },
+        { at: 0.28, from: 74, to: 30, gain: 0.16 },
+        { at: 0.56, from: 58, to: 28, gain: 0.15 },
+      ];
+      for (const step of steps) {
+        const when = t0 + step.at;
+        const thud = ac.createOscillator();
+        const thudGain = ac.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(step.from, when);
+        thud.frequency.exponentialRampToValueAtTime(step.to, when + 0.22);
+        thudGain.gain.setValueAtTime(0.0001, when);
+        thudGain.gain.exponentialRampToValueAtTime(step.gain, when + 0.012);
+        thudGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.28);
+        thud.connect(thudGain);
+        thudGain.connect(ac.destination);
+        thud.start(when);
+        thud.stop(when + 0.3);
+
+        const punch = ac.createOscillator();
+        const punchGain = ac.createGain();
+        punch.type = 'triangle';
+        punch.frequency.setValueAtTime(148, when);
+        punch.frequency.exponentialRampToValueAtTime(118, when + 0.09);
+        punchGain.gain.setValueAtTime(0.0001, when);
+        punchGain.gain.exponentialRampToValueAtTime(0.08, when + 0.008);
+        punchGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.13);
+        punch.connect(punchGain);
+        punchGain.connect(ac.destination);
+        punch.start(when);
+        punch.stop(when + 0.14);
+
+        const frames = Math.floor(ac.sampleRate * 0.16);
+        const buffer = ac.createBuffer(1, frames, ac.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < frames; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+        const noise = ac.createBufferSource();
+        const filter = ac.createBiquadFilter();
+        const noiseGain = ac.createGain();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(220, when);
+        filter.frequency.exponentialRampToValueAtTime(90, when + 0.16);
+        noise.buffer = buffer;
+        noiseGain.gain.setValueAtTime(0.11, when);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.16);
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ac.destination);
+        noise.start(when);
+      }
+      buzz([36, 50, 42, 50, 48]);
     },
     bossDown() {
       tone(196, 0.1, 'triangle', 0.035);

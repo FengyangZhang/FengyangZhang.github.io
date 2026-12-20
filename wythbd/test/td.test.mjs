@@ -1390,7 +1390,9 @@ test('level 5 uses the same playfield insets as level 4', () => {
 test('service worker caches the tower defense', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
-  assert.match(sw, /xingzhu-escape-v73/);
+  assert.match(sw, /xingzhu-wythbd-v74/);
+  assert.match(sw, /\/wythbd/);
+  assert.doesNotMatch(sw, /\/escape/);
   assert.match(sw, /audio\/level1-childhood\.mp3/);
   assert.doesNotMatch(sw, /youtube\.com/);
   assert.equal(fs.existsSync(path.join(root, 'audio/level1-childhood.mp3')), true);
@@ -1659,4 +1661,135 @@ test('winning the campaign swaps level 5 for the birthday song and can leave it'
   bgm.setLevel(0);
   assert.equal(bgm.track, null);
   assert.equal(youtube.log.at(-1)[0], 'yt-stop');
+});
+
+test('the game lives under wythbd with cache v74', () => {
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const manifest = fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8');
+  const audio = fs.readFileSync(path.join(root, 'js/engine/audio.js'), 'utf8');
+  const bgm = fs.readFileSync(path.join(root, 'js/td/bgm.js'), 'utf8');
+  assert.match(sw, /xingzhu-wythbd-v74/);
+  assert.match(sw, /startsWith\('\/wythbd'\)/);
+  assert.match(manifest, /"start_url": "\.\/"/);
+  assert.match(manifest, /"scope": "\.\/"/);
+  assert.match(audio, /xingzhu-wythbd-sound/);
+  assert.match(bgm, /xingzhu-wythbd-bgm-muted/);
+  const stale = [];
+  const walk = (dir) => {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      const stat = fs.statSync(full);
+      if (stat.isDirectory()) {
+        if (name === 'test') continue;
+        walk(full);
+        continue;
+      }
+      if (!/\.(js|mjs|html|css|json|webmanifest|md|txt)$/.test(name)) continue;
+      const text = fs.readFileSync(full, 'utf8');
+      if (/\/escape\/|escape\/|xingzhu-escape/.test(text)) stale.push(path.relative(root, full));
+    }
+  };
+  walk(root);
+  assert.deepEqual(stale, []);
+});
+
+test('each birthday opens with the spoken intro', () => {
+  assert.deepEqual(LEVEL1.intro, [
+    { who: '小女孩', text: '唔……我这是在哪？手怎么变得这么小？' },
+    { who: '玩具', text: '快把我们放到台子上！有东西要来偷蛋糕了！' },
+  ]);
+  assert.deepEqual(LEVEL2.intro, [
+    { who: '小女孩', text: '咦，长高了一点……感觉自己好像变强了？' },
+    { who: '小女孩', text: '行，那这次我也能帮上忙。' },
+  ]);
+  assert.deepEqual(LEVEL3.intro, [
+    { who: '小女孩', text: '等等……这里怎么这么熟悉？' },
+    { who: '小女孩', text: '不管了，先把蛋糕护住再说。' },
+  ]);
+  assert.deepEqual(LEVEL4.intro, [
+    { who: '小女孩', text: '头没那么晕了，我好像在慢慢恢复……' },
+    { who: '小女孩', text: '感觉快想起来我是谁了。' },
+  ]);
+  assert.deepEqual(LEVEL5.intro, [
+    { who: '小女孩', text: '全想起来了！今天是我生日！' },
+    { who: '小女孩', text: '谁也不能阻拦我过生日！' },
+  ]);
+  const ui = fs.readFileSync(path.join(root, 'js/td/ui.js'), 'utf8');
+  assert.match(ui, /who === '小女孩'/);
+  assert.match(ui, /'玩具': 'sprites\/td\/cowboy\.png'/);
+  assert.match(ui, /portrait\(line\.who, model\.level\)/);
+});
+
+test('the girl fights at short range and the ring uses that same reach', () => {
+  const before = { age2: 82, age4: 118, age8: 140, age16: 150, age32: 158 };
+  for (const level of [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5]) {
+    const was = before[level.id];
+    assert.ok(level.hero.range <= was * 0.55, level.id + ' ' + level.hero.range);
+    assert.ok(level.hero.range >= was * 0.5, level.id + ' ' + level.hero.range);
+  }
+  assert.equal(LEVEL1.hero.range, 44);
+  assert.equal(LEVEL1.hero.range / LEVEL1.tile, 2.2);
+  const render = fs.readFileSync(path.join(root, 'js/td/render.js'), 'utf8');
+  const sim = fs.readFileSync(path.join(root, 'js/td/sim.js'), 'utf8');
+  assert.match(render, /ctx\.arc\(hero\.x, hero\.y, level\.hero\.range/);
+  assert.match(sim, /enemiesInRange\(level, state, hero\.x, hero\.y, level\.hero\.range\)/);
+  assert.match(sim, /nearestEnemy\(level, state, hero\.x, hero\.y, level\.hero\.range\)/);
+
+  const state = createMatch(LEVEL1, { intro: false, quiet: true });
+  const near = pointAlong(LEVEL1.points, 40);
+  state.phase = 'wave';
+  state.queue = [{ type: 'crab', in: 80 }];
+  state.hero.x = near.x;
+  state.hero.y = near.y;
+  state.hero.cool = 0;
+  state.hero.wind = 0;
+  state.enemies = [{
+    id: 1, type: 'crab', dist: 40, hp: 80, max: 80, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+  }];
+  step(state, LEVEL1, 0.05);
+  assert.equal(state.hero.aim, 1);
+
+  const far = createMatch(LEVEL1, { intro: false, quiet: true });
+  far.phase = 'wave';
+  far.queue = [{ type: 'crab', in: 80 }];
+  far.hero.x = near.x;
+  far.hero.y = near.y;
+  far.hero.cool = 0;
+  far.hero.wind = 0;
+  far.enemies = [{
+    id: 2, type: 'crab', dist: 40 + LEVEL1.hero.range + 24, hp: 80, max: 80, flash: 0, stun: 0, slow: 1, skill: 0, boss: false,
+  }];
+  step(far, LEVEL1, 0.05);
+  assert.equal(far.hero.aim, undefined);
+});
+
+test('a boss spawn fires the rumble once', () => {
+  const audio = fs.readFileSync(path.join(root, 'js/engine/audio.js'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'js/td/main.js'), 'utf8');
+  const sim = fs.readFileSync(path.join(root, 'js/td/sim.js'), 'utf8');
+  assert.match(audio, /bossSpawn\(\)/);
+  assert.match(audio, /if \(!enabled\) return;/);
+  assert.match(audio, /148/);
+  assert.match(audio, /lowpass/);
+  assert.match(sim, /type: 'bossSpawn'/);
+  assert.match(main, /audio\[event\.type\]/);
+
+  const state = createMatch(LEVEL1, { intro: false, quiet: true });
+  state.wave = 3;
+  assert.equal(startWave(state, LEVEL1), true);
+  state.queue = [{ type: 'bear', in: 0 }];
+  state.events.length = 0;
+  step(state, LEVEL1, 0.05);
+  assert.equal(state.events.filter((event) => event.type === 'bossSpawn').length, 1);
+  assert.equal(state.enemies.some((enemy) => enemy.boss), true);
+  state.events.length = 0;
+  for (let i = 0; i < 20; i++) step(state, LEVEL1, 0.05);
+  assert.equal(state.events.filter((event) => event.type === 'bossSpawn').length, 0);
+
+  const grunt = createMatch(LEVEL1, { intro: false, quiet: true });
+  startWave(grunt, LEVEL1);
+  grunt.events.length = 0;
+  for (let i = 0; i < 40; i++) step(grunt, LEVEL1, 0.05);
+  assert.equal(grunt.events.some((event) => event.type === 'bossSpawn'), false);
+  assert.equal(grunt.enemies.some((enemy) => enemy.boss), false);
 });

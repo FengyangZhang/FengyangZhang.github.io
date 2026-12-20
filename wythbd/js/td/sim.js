@@ -298,7 +298,7 @@ function spawnEnemy(state, level, type, dist) {
   };
   state.enemies.push(enemy);
   if (def.boss) {
-    state.events.push({ type: 'boss' });
+    state.events.push({ type: 'bossSpawn' });
     state.shake = Math.max(state.shake || 0, 0.28);
   }
   if (!state.met[type]) {

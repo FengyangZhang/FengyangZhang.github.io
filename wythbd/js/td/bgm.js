@@ -1,6 +1,6 @@
 /** Per-level background music. Levels without a track stay silent. */
 
-export const BGM_MUTE_KEY = 'xingzhu-escape-bgm-muted';
+export const BGM_MUTE_KEY = 'xingzhu-wythbd-bgm-muted';
 
 /** Keyed by campaign level number (1..5). Add a track here to give a level music. */
 export const LEVEL_BGM = {

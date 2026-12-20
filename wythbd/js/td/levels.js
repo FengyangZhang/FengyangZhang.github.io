@@ -71,7 +71,7 @@ export const LEVEL1 = {
   place: '守蛋糕',
   winLine: '第一支蜡烛点着了。',
   guide: ['左下角轮盘移动，她会自己扔积木', '点木头台子放帮手'],
-  hero: { speed: 240, range: 82, damage: 8, cooldown: 0.5, shotSpeed: 240 },
+  hero: { speed: 240, range: 44, damage: 8, cooldown: 0.5, shotSpeed: 240 },
   helpers: [
     {
       id: 'cowboy',
@@ -152,8 +152,8 @@ export const LEVEL1 = {
     },
   ],
   intro: [
-    { who: '线仔', text: '有坏玩具要来吃蛋糕，帮我守住它！' },
-    { who: '线仔', text: '点木头台子，把我们放上去。' },
+    { who: '小女孩', text: '唔……我这是在哪？手怎么变得这么小？' },
+    { who: '玩具', text: '快把我们放到台子上！有东西要来偷蛋糕了！' },
   ],
   bossLine: '乖哦，蛋糕分熊熊一口吧～',
 };
@@ -185,7 +185,7 @@ export const LEVEL2 = {
   winLine: '第二支蜡烛点着了。',
   guide: ['左下角轮盘移动，积木扔得更远', '点木头台子放帮手'],
   pathColors: ['#fff6e0', '#ffe9b8', '#fff1cc', '#f6e2b4', '#fff8ea', '#ffe3c2'],
-  hero: { speed: 250, range: 118, damage: 9, cooldown: 0.48, shotSpeed: 300, coinMult: 2 },
+  hero: { speed: 250, range: 62, damage: 9, cooldown: 0.48, shotSpeed: 300, coinMult: 2 },
   helpers: [
     {
       id: 'dora',
@@ -302,8 +302,8 @@ export const LEVEL2 = {
     },
   ],
   intro: [
-    { who: '哆啦A梦', text: '四岁啦。小朋友冲过来要吃蛋糕。' },
-    { who: '哆啦A梦', text: '口袋里有宝贝。点木头台子，把我们放上去。' },
+    { who: '小女孩', text: '咦，长高了一点……感觉自己好像变强了？' },
+    { who: '小女孩', text: '行，那这次我也能帮上忙。' },
   ],
   bossLine: '小朋友们，集合！蛋糕分一块。',
 };
@@ -335,7 +335,7 @@ export const LEVEL3 = {
   winLine: '第三支蜡烛点着了。',
   guide: ['左下角轮盘移动，她会用小魔杖打过去', '点木头台子放帮手'],
   pathColors: ['#f4e2b4', '#e6cf96', '#f8e8c4', '#dcc48a', '#f3ddb0', '#c9b07a'],
-  hero: { speed: 258, range: 140, damage: 11, cooldown: 0.44, shotSpeed: 340, coinMult: 2 },
+  hero: { speed: 258, range: 74, damage: 11, cooldown: 0.44, shotSpeed: 340, coinMult: 2 },
   helpers: [
     {
       id: 'pupil',
@@ -467,8 +467,8 @@ export const LEVEL3 = {
     },
   ],
   intro: [
-    { who: '巫师同学', text: '八岁啦。黑袍子冲过来要吃蛋糕。' },
-    { who: '巫师同学', text: '点木头台子，把我们放上去。' },
+    { who: '小女孩', text: '等等……这里怎么这么熟悉？' },
+    { who: '小女孩', text: '不管了，先把蛋糕护住再说。' },
   ],
   bossLine: '蛋糕的味道，真甜。让我尝一口。',
 };
@@ -500,7 +500,7 @@ export const LEVEL4 = {
   winLine: '第四支蜡烛点着了。',
   guide: ['左下角轮盘移动，她会把笔袋扔过去', '点木头台子放帮手'],
   pathColors: ['#e7dcc8', '#d9cdb8', '#f0e6d4', '#cfc3ae', '#e4d9c6', '#d4c6b0'],
-  hero: { speed: 264, range: 150, damage: 13, cooldown: 0.42, shotSpeed: 360, coinMult: 2 },
+  hero: { speed: 264, range: 80, damage: 13, cooldown: 0.42, shotSpeed: 360, coinMult: 2 },
   helpers: [
     {
       id: 'pal',
@@ -643,8 +643,8 @@ export const LEVEL4 = {
     },
   ],
   intro: [
-    { who: '闺蜜', text: '十六岁啦。有人混在同学里要来吃蛋糕。' },
-    { who: '闺蜜', text: '我能套出伪装。点木头台子，把我们放上去。' },
+    { who: '小女孩', text: '头没那么晕了，我好像在慢慢恢复……' },
+    { who: '小女孩', text: '感觉快想起来我是谁了。' },
   ],
   bossLine: '倒计时归零。这题的答案，是蛋糕。',
 };
@@ -676,7 +676,7 @@ export const LEVEL5 = {
   winLine: '第五支蜡烛点着了。',
   guide: ['左下角轮盘移动，她会把工牌扔过去', '点木头台子放帮手'],
   pathColors: ['#9aa0a6', '#8b9198', '#a8aeb4', '#7e858c', '#b0b6bb', '#9399a0'],
-  hero: { speed: 272, range: 158, damage: 15, cooldown: 0.4, shotSpeed: 380, coinMult: 2 },
+  hero: { speed: 272, range: 84, damage: 15, cooldown: 0.4, shotSpeed: 380, coinMult: 2 },
   helpers: [
     {
       id: 'hubby',
@@ -875,8 +875,8 @@ export const LEVEL5 = {
     },
   ],
   intro: [
-    { who: '老公', text: '三十二岁啦。湾区的麻烦要来吃蛋糕。' },
-    { who: '老公', text: '我陪你打。点木头台子，把我们放上去。' },
+    { who: '小女孩', text: '全想起来了！今天是我生日！' },
+    { who: '小女孩', text: '谁也不能阻拦我过生日！' },
   ],
   bossLine: '截止日期到了。这题没有延期。答案是蛋糕。',
 };

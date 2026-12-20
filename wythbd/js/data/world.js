@@ -1,5 +1,5 @@
 /**
- * 文案、谜题答案、物品。改谜题时请同时改 escape/test/logic.test.mjs 里的约束。
+ * 文案、谜题答案、物品。改谜题时请同时改 wythbd/test/logic.test.mjs 里的约束。
  * 房间布局在 rooms.js。
  */
 
