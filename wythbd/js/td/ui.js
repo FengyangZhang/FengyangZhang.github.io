@@ -19,14 +19,14 @@ function candles(lit, total) {
     '<span>' + n + '/' + total + '</span></div>';
 }
 
-function heroFace(level) {
+function introFace(level) {
   const sprite = level?.heroSprite;
   if (!sprite || sprite === 'toddler') return 'sprites/toddler-portrait.png';
   return 'sprites/td/' + sprite + '.png';
 }
 
 function portrait(who, level) {
-  if (who === '小女孩') return heroFace(level);
+  if (who === '小女孩') return introFace(level);
   const faces = {
     '玩具': 'sprites/td/cowboy.png',
     '线仔': 'sprites/td/cowboy.png',

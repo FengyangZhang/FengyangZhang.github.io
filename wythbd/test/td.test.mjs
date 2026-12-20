@@ -1718,6 +1718,8 @@ test('each birthday opens with the spoken intro', () => {
   assert.match(ui, /who === '小女孩'/);
   assert.match(ui, /'玩具': 'sprites\/td\/cowboy\.png'/);
   assert.match(ui, /portrait\(line\.who, model\.level\)/);
+  assert.equal((ui.match(/function heroFace\(/g) || []).length, 1);
+  assert.match(ui, /function introFace\(/);
 });
 
 test('the girl fights at short range and the ring uses that same reach', () => {
