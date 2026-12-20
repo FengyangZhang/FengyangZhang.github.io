@@ -1,6 +1,6 @@
 # 星烛学院：缄默夜
 
-加到主屏幕就能玩的密室。地址是 [https://fengyanz.com/escape/](https://fengyanz.com/escape/)。
+加到主屏幕就能玩的密室。地址是 [https://fengyanz.com/wythbd/](https://fengyanz.com/wythbd/)。
 
 你扮演一年级学生林小烛。缄默夜锁上了西翼，活楼梯停在半空。四间屋子，第三人称点地走路。谜题都是逻辑题，线索在房间里，卡住可以看三层提示。
 
@@ -8,7 +8,7 @@
 
 ## 在 iPhone 上装成一个 App
 
-1. 用 Safari 打开 `https://fengyanz.com/escape/`
+1. 用 Safari 打开 `https://fengyanz.com/wythbd/`
 2. 点底部分享按钮
 3. 选「添加到主屏幕」
 4. 以后从主屏幕进，全屏，断网也能玩
@@ -32,16 +32,16 @@
 改了谜题规则，请一起改 `test/logic.test.mjs` 里对应的约束，然后在仓库根目录跑：
 
 ```bash
-node --test escape/test/logic.test.mjs
+node --test wythbd/test/logic.test.mjs
 ```
 
-本地预览时，在仓库根目录起一个静态服务器，再打开 `/escape/`（不要用 `file://`，模块和服务工线程需要 http）：
+本地预览时，在仓库根目录起一个静态服务器，再打开 `/wythbd/`（不要用 `file://`，模块和服务工线程需要 http）：
 
 ```bash
 python3 -m http.server 8765
 ```
 
-开发时打开 `/escape/?dev=1`，控制台里有 `window.__game`。
+开发时打开 `/wythbd/?dev=1`，控制台里有 `window.__game`。
 
 离线缓存的文件列表在 `sw.js` 的 `ASSETS`。换了资源就把 `CACHE` 的版本号加一。新版本在标题画面会自己换上；人正在玩的时候不会中途刷新。
 

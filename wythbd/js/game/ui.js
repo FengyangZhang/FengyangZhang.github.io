@@ -33,7 +33,7 @@ function paras(text) {
 
 function soundOn() {
   try {
-    return localStorage.getItem('xingzhu-escape-sound') !== '0';
+    return localStorage.getItem('xingzhu-wythbd-sound') !== '0';
   } catch {
     return true;
   }

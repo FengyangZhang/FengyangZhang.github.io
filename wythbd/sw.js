@@ -1,5 +1,5 @@
-/* Offline cache for /escape/ only. Bump CACHE when assets change. */
-const CACHE = 'xingzhu-escape-v73';
+/* Offline cache for /wythbd/ only. Bump CACHE when assets change. */
+const CACHE = 'xingzhu-wythbd-v74';
 
 const ASSETS = [
   './',
@@ -116,7 +116,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (!url.pathname.startsWith('/escape')) return;
+  if (!url.pathname.startsWith('/wythbd')) return;
   if (event.request.method !== 'GET') return;
 
   event.respondWith(

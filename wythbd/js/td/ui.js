@@ -19,8 +19,16 @@ function candles(lit, total) {
     '<span>' + n + '/' + total + '</span></div>';
 }
 
-function portrait(who) {
+function introFace(level) {
+  const sprite = level?.heroSprite;
+  if (!sprite || sprite === 'toddler') return 'sprites/toddler-portrait.png';
+  return 'sprites/td/' + sprite + '.png';
+}
+
+function portrait(who, level) {
+  if (who === '小女孩') return introFace(level);
   const faces = {
+    '玩具': 'sprites/td/cowboy.png',
     '线仔': 'sprites/td/cowboy.png',
     '青青': 'sprites/td/dino.png',
     '圈圈': 'sprites/td/slinky.png',
@@ -322,7 +330,7 @@ function overlay(model, state) {
     const line = model.level.intro[state.line];
     return (
       '<div class="sheet">' +
-        '<img src="' + portrait(line.who) + '" alt="">' +
+        '<img src="' + portrait(line.who, model.level) + '" alt="">' +
         '<div><b>' + esc(line.who) + '</b><p>' + esc(line.text) + '</p>' +
         '<button class="btn" data-act="talk">' + (state.line < model.level.intro.length - 1 ? '接着' : '好') + '</button></div>' +
       '</div>'

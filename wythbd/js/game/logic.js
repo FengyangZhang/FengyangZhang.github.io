@@ -1,7 +1,7 @@
 /**
  * Pure puzzle rules. UI and tests both use these.
  * Solutions live in ../data/world.js — change clues, solution, and
- * escape/test/logic.test.mjs together.
+ * wythbd/test/logic.test.mjs together.
  */
 
 import {
